@@ -47,6 +47,13 @@ workflow), Model Manager, and semantic memory.
    Keyword memory works now.
 3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
 
+## Publishing rule
+
+After every change, commit the content of the `Kia.AI/` folder as the root of
+the repository and push it to `main` at
+`https://github.com/kia-mlz/Kia.AI.git`. Run `bun run check` before the push.
+Never commit `node_modules`, `dist`, databases, or `.env` files.
+
 ## Next actions
 
 1. Phase 7: coding agent workflow — diff preview and change approval, test
