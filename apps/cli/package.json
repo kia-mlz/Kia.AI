@@ -1,0 +1,23 @@
+{
+  "name": "@kia/cli",
+  "version": "0.1.0",
+  "description": "Command line interface for Kia.AI: chat, models, sessions, backup, restore, diagnostics.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "kia": "./src/main.ts"
+  },
+  "dependencies": {
+    "@kia/agent-runtime": "workspace:*",
+    "@kia/permissions": "workspace:*",
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
+    "@kia/storage": "workspace:*",
+    "@kia/tools": "workspace:*"
+  },
+  "scripts": {
+    "start": "bun run src/main.ts",
+    "build": "bun build src/main.ts --outdir dist --target bun"
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "lockfileVersion": 2,
+  "lockfileVersion": 1,
   "configVersion": 1,
   "workspaces": {
     "": {
@@ -10,9 +10,65 @@
         "typescript": "^7.1.2",
       },
     },
+    "apps/cli": {
+      "name": "@kia/cli",
+      "version": "0.1.0",
+      "bin": {
+        "kia": "./src/main.ts",
+      },
+      "dependencies": {
+        "@kia/agent-runtime": "workspace:*",
+        "@kia/permissions": "workspace:*",
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+        "@kia/storage": "workspace:*",
+        "@kia/tools": "workspace:*",
+      },
+    },
+    "packages/agent-runtime": {
+      "name": "@kia/agent-runtime",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+      },
+    },
+    "packages/permissions": {
+      "name": "@kia/permissions",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/shared": "workspace:*",
+      },
+    },
+    "packages/providers": {
+      "name": "@kia/providers",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/shared": "workspace:*",
+      },
+    },
     "packages/shared": {
       "name": "@kia/shared",
       "version": "0.1.0",
+    },
+    "packages/storage": {
+      "name": "@kia/storage",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/permissions": "workspace:*",
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+      },
+    },
+    "packages/tools": {
+      "name": "@kia/tools",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/agent-runtime": "workspace:*",
+        "@kia/permissions": "workspace:*",
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+      },
     },
   },
   "packages": {
@@ -38,7 +94,19 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.12", "", { "os": "win32", "cpu": "x64" }, "sha512-qhKrlRlhBo0gnkcWEgewBMBnq9Czv79vZvywR6PtVPO72KLdLF5pjsL+tOSSxXeCtHCCjObsEg+RLjF3L33sNw=="],
 
+    "@kia/agent-runtime": ["@kia/agent-runtime@workspace:packages/agent-runtime"],
+
+    "@kia/cli": ["@kia/cli@workspace:apps/cli"],
+
+    "@kia/permissions": ["@kia/permissions@workspace:packages/permissions"],
+
+    "@kia/providers": ["@kia/providers@workspace:packages/providers"],
+
     "@kia/shared": ["@kia/shared@workspace:packages/shared"],
+
+    "@kia/storage": ["@kia/storage@workspace:packages/storage"],
+
+    "@kia/tools": ["@kia/tools@workspace:packages/tools"],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

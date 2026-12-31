@@ -1,0 +1,16 @@
+{
+  "name": "@kia/providers",
+  "version": "0.1.0",
+  "description": "Model provider interface and local inference adapters for Kia.AI.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/shared": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

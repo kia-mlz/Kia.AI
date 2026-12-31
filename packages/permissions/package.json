@@ -1,0 +1,16 @@
+{
+  "name": "@kia/permissions",
+  "version": "0.1.0",
+  "description": "Permission modes, workspace boundaries, command policy, and audit log for Kia.AI.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/shared": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

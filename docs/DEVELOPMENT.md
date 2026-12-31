@@ -32,6 +32,16 @@ bun run check       # all of the above, in order
 Run the smallest check that covers your change. Run `bun run check` before a
 commit.
 
+## Run the CLI
+
+```bash
+bun apps/cli/src/main.ts doctor          # database, workspace, Ollama status
+bun apps/cli/src/main.ts chat --workspace .
+```
+
+Use `KIA_HOME=/tmp/kia-test` to keep a test run out of `~/.kia`. See
+[apps/cli/README.md](../apps/cli/README.md).
+
 ## Packages
 
 Each package lives in `packages/<name>` and has:

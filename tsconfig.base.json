@@ -19,7 +19,12 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@kia/shared": ["./packages/shared/src/index.ts"],
-      "@kia/shared/*": ["./packages/shared/src/*"]
+      "@kia/shared/*": ["./packages/shared/src/*"],
+      "@kia/providers": ["./packages/providers/src/index.ts"],
+      "@kia/agent-runtime": ["./packages/agent-runtime/src/index.ts"],
+      "@kia/permissions": ["./packages/permissions/src/index.ts"],
+      "@kia/tools": ["./packages/tools/src/index.ts"],
+      "@kia/storage": ["./packages/storage/src/index.ts"]
     }
   }
 }

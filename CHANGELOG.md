@@ -9,6 +9,42 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/storage`: SQLite persistence on `bun:sqlite` with versioned
+  migrations, settings, projects, sessions and messages, memory records
+  (sources, version, confidence, expiry, duplicate detection, keyword search),
+  SQLite audit sink, tool-call history, checkpoints, app events, backup, and
+  verified restore.
+- `apps/cli`: `kia chat`, `kia ask`, `kia models`, `kia sessions`, `kia backup`,
+  `kia restore`, `kia doctor`, `kia help`, `kia version`; `ChatRunner` connects
+  provider, agent runtime, tools, permissions, and storage with saved sessions.
+- Phase report for Phase 6 and a CLI README.
+
+- `@kia/providers`: provider-independent `ModelProvider` interface,
+  `ProviderError`, token estimate, `FakeProvider`, and an Ollama adapter
+  (streaming, tool calls, model capabilities, health, cancellation, errors).
+- `@kia/agent-runtime`: agent loop with explicit states, step, tool-call,
+  retry, and time limits, retry with backoff, cancellation, permission gate,
+  and progress events.
+- `@kia/permissions`: `suggest`, `ask`, `auto-edit`, and `full-auto` modes,
+  workspace boundary with symlink checks, secret-file protection, command
+  deny list, in-memory and JSONL audit logs.
+- `@kia/tools`: `read_file`, `write_file`, `edit_file`, `list_directory`,
+  `search_files`, `search_content`, `run_command`, `inspect_project`,
+  `git_status`, `git_diff`, `git_log`, and `ToolRegistry`.
+- Project tracking docs: `docs/PROJECT_STATE.md`, `docs/IMPLEMENTATION_STATUS.md`,
+  `docs/TASK_TRACKER.md`, `docs/TEST_REPORT.md`, `docs/SECURITY_REPORT.md`.
+- Phase reports for Phases 2, 3, and 4.
+
+### Fixed
+
+- Added `.github/workflows/ci.yml`. The Phase 1 report listed it, but the file
+  was absent from the delivered repository archive.
+
+### Security
+
+- Tool calls are validated, bounded by the workspace, checked against the
+  permission mode, capped in output, timed out, and audited in every mode.
+
 - Phase 1 foundation: Bun workspace monorepo with strict TypeScript.
 - `@kia/shared` package with `Result` helpers and Kia home/config/database path
   resolution (`KIA_HOME` override for tests).

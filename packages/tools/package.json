@@ -1,0 +1,19 @@
+{
+  "name": "@kia/tools",
+  "version": "0.1.0",
+  "description": "Workspace tools with permission checks, timeouts, output limits, and audit logging.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/agent-runtime": "workspace:*",
+    "@kia/permissions": "workspace:*",
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

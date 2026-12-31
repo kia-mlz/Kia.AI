@@ -1,0 +1,17 @@
+{
+  "name": "@kia/agent-runtime",
+  "version": "0.1.0",
+  "description": "Provider-independent agent loop with explicit states, limits, and cancellation.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

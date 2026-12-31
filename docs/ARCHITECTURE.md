@@ -26,16 +26,26 @@ Status: baseline. Sections are added as phases start.
 Dependencies point down only. `agent-runtime` never imports a UI, a specific
 provider, or a specific media backend. `shared` imports no other package.
 
-## 2. Key interfaces (planned)
+## 2. Implemented interfaces (Phases 2–4)
 
-- `ModelProvider`: `chat()`, `stream()`, `countTokens()`, `supportsTools()`,
-  `health()`. All tool calls are normalized to one shape.
+- `ModelProvider` (`@kia/providers`): `chat()`, `stream()`, `listModels()`,
+  `health()`, `estimateTokens()`. Implemented by `OllamaProvider` and
+  `FakeProvider`. `stream()` yields `text`, `tool_call`, `done`, `error`.
+- `ToolInvoker` (`@kia/agent-runtime`): `specs()`, `execute({ call, approved,
+  signal })`. `ToolRegistry` (`@kia/tools`) implements it for 11 tools.
+- `PermissionEngine` (`@kia/permissions`): `decide({ tool, action, path,
+  command })` returns `allow`, `ask`, or `deny` with a code and reason.
+- `AuditSink`: `record(entry)`. `InMemoryAuditLog` and `JsonlAuditLog` now;
+  a SQLite sink comes with storage.
+- `PermissionGate` (runtime option): the UI asks the user when a tool returns
+  `needs_permission`.
+
+## 2.1 Planned interfaces
+
 - `MediaBackend`: `capabilities()`, `generateImage()`, `generateVideo()`,
   `healthCheck()`. Jobs run in a queue and never block chat.
 - `ToolDefinition`: name, description, JSON schemas, permission level, timeout,
   `execute()`. Output is summarized and capped before it enters context.
-- `PermissionEngine`: decides `allow`, `deny`, or `ask` from the mode, the tool
-  permission level, the path, and the command rules.
 
 ## 3. Rules
 
