@@ -16,7 +16,7 @@ Updated: 2026-12-31
 
 ## Next
 
-- [ ] Model Manager — compatibility report against detected memory, explicit pull with user consent, removal
+- [x] Model Manager — compatibility report against detected memory, explicit pull with user consent, removal
 - [ ] Phase 7: coding agent workflow — diff preview, change approval, test detection, commit help
 - [ ] Memory extraction from conversations with user controls
 - [ ] Phase 5: KiaDot design tokens and desktop app (blocked on Brand Book assets and Rust)

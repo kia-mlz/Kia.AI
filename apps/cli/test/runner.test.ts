@@ -63,6 +63,15 @@ describe("parseArgs", () => {
     expect(parseArgs(["--version"]).command).toBe("version");
   });
 
+  test("parses model flags and validates the profile", () => {
+    const parsed = parseArgs(["models", "pull", "llama3.2:3b", "--yes", "--profile", "low"]);
+    expect(parsed.command).toBe("models");
+    expect(parsed.positionals).toEqual(["pull", "llama3.2:3b"]);
+    expect(parsed.yes).toBe(true);
+    expect(parsed.profile).toBe("low");
+    expect(parseArgs(["models", "--profile", "max"]).error).toContain("--profile must be one of");
+  });
+
   test("reports unknown commands, unknown options, and bad values", () => {
     expect(parseArgs(["nope"]).error).toContain("Unknown command");
     expect(parseArgs(["chat", "--bad", "x"]).error).toContain("Unknown option");

@@ -18,6 +18,7 @@
       },
       "dependencies": {
         "@kia/agent-runtime": "workspace:*",
+        "@kia/models": "workspace:*",
         "@kia/permissions": "workspace:*",
         "@kia/providers": "workspace:*",
         "@kia/shared": "workspace:*",
@@ -27,6 +28,14 @@
     },
     "packages/agent-runtime": {
       "name": "@kia/agent-runtime",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+      },
+    },
+    "packages/models": {
+      "name": "@kia/models",
       "version": "0.1.0",
       "dependencies": {
         "@kia/providers": "workspace:*",
@@ -97,6 +106,8 @@
     "@kia/agent-runtime": ["@kia/agent-runtime@workspace:packages/agent-runtime"],
 
     "@kia/cli": ["@kia/cli@workspace:apps/cli"],
+
+    "@kia/models": ["@kia/models@workspace:packages/models"],
 
     "@kia/permissions": ["@kia/permissions@workspace:packages/permissions"],
 

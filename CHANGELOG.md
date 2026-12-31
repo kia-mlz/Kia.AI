@@ -9,6 +9,14 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/models`: hardware detection, resource profiles (`low`, `balanced`,
+  `high`), model fit report, and a Model Manager that downloads a model only
+  after explicit consent and a compatibility and disk check, and removes a
+  model only after confirmation.
+- CLI: `kia models` now shows a fit report against real memory; new
+  `kia models pull <name>` and `kia models remove <name>` with a confirmation
+  prompt (`--yes` skips it, `--profile` selects the budget).
+
 - `@kia/storage`: SQLite persistence on `bun:sqlite` with versioned
   migrations, settings, projects, sessions and messages, memory records
   (sources, version, confidence, expiry, duplicate detection, keyword search),

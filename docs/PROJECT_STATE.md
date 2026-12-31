@@ -4,8 +4,9 @@ Updated: 2026-12-31
 
 ## Current phase
 
-Phase 6 done (storage, memory records, CLI). Next: Phase 7 (coding agent
-workflow), Model Manager, and semantic memory.
+Phase 6 done (storage, memory records, CLI) and Model Manager done
+(`@kia/models`, `kia models list|pull|remove`). Next: Phase 7 (coding agent
+workflow) and semantic memory.
 
 ## Completed
 
@@ -18,14 +19,16 @@ workflow), Model Manager, and semantic memory.
 - Phase 4: permissions and tools (`docs/phases/PHASE-4.md`).
 - Phase 6: SQLite storage, migrations, memory records, audit sink, backup and
   restore, CLI app (`docs/phases/PHASE-6.md`, `apps/cli/README.md`).
+- Model Manager: hardware detection, resource profiles, fit report, consent
+  pull, removal (`docs/phases/MODEL-MANAGER.md`).
 
 ## Verified checks (this session, Linux, Bun 1.3.14)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 113 passed, 0 failed (7 files)
-- `bun run build`: 7 packages built
+- `bun test`: 130 passed, 0 failed (8 files)
+- `bun run build`: 8 packages built
 - CLI manual runs in a temp `KIA_HOME`: `version`, `help`, `doctor`, `sessions`,
   `backup`, bad `restore` (rejected), `restore` usage.
 
@@ -58,6 +61,5 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 
 1. Phase 7: coding agent workflow — diff preview and change approval, test
    command detection, git branch and commit help on top of the existing tools.
-2. Model Manager: compatibility report from hardware memory, explicit pull
-   with the user's consent, removal.
-3. Automatic memory extraction from conversations (user-controlled).
+2. Automatic memory extraction from conversations (user-controlled).
+3. Model load/unload control and real usage measurement after load.

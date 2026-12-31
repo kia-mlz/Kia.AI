@@ -15,7 +15,7 @@ Updated: 2026-12-31
 | Semantic recall, automatic memory extraction                                 | `@kia/memory`        | Not started | —                                                     |
 | CLI app (`chat`, `ask`, `models`, `sessions`, `backup`, `restore`, `doctor`) | `apps/cli`           | Implemented | 10 tests; real Ollama not tested here                 |
 | Desktop app (Tauri + React), KiaDot design system                            | `apps/desktop`       | Not started | Needs Rust and Brand Book source assets               |
-| Model Manager (discovery, pull progress, removal)                            | —                    | Not started | `listModels`/`health` exist in provider               |
+| Model Manager (fit report, consent pull, removal)                            | `@kia/models`        | Implemented | 16 tests; real Ollama download not tested here        |
 | Coding agent workflow (diff viewer, change approval, tests)                  | —                    | Not started | Tools exist; workflow and UI do not                   |
 | Skills, MCP, plugins                                                         | —                    | Not started | —                                                     |
 | Multimodal backends                                                          | —                    | Not started | —                                                     |

@@ -1,3 +1,4 @@
+import { RESOURCE_PROFILES, type ResourceProfile } from "@kia/models";
 import { PERMISSION_MODES, type PermissionMode } from "@kia/permissions";
 
 export const CLI_COMMANDS = [
@@ -21,6 +22,9 @@ export interface ParsedArgs {
   mode?: PermissionMode;
   workspace?: string;
   session?: string;
+  /** Confirm a model download or removal (the `--yes` flag). */
+  yes?: boolean;
+  profile?: ResourceProfile;
   error?: string;
 }
 
@@ -52,6 +56,10 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       continue;
     }
     const [flag, inline] = splitFlag(token);
+    if (flag === "yes" || flag === "y") {
+      parsed.yes = true;
+      continue;
+    }
     const value = inline ?? args.shift();
     switch (flag) {
       case "model":
@@ -76,6 +84,15 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         parsed.mode = value as PermissionMode;
         break;
       }
+      case "profile":
+        if (!value || !RESOURCE_PROFILES.includes(value as ResourceProfile)) {
+          return {
+            ...parsed,
+            error: `--profile must be one of: ${RESOURCE_PROFILES.join(", ")}.`,
+          };
+        }
+        parsed.profile = value as ResourceProfile;
+        break;
       case "help":
         parsed.command = "help";
         break;
@@ -100,7 +117,9 @@ export const HELP_TEXT = `Kia.AI command line
 Usage:
   kia chat [options]            Start an interactive chat
   kia ask <text...> [options]   Send one task and print the answer
-  kia models [options]          List models on the local Ollama server
+  kia models [list] [options]   List installed models with a fit report
+  kia models pull <name>        Download a model (asks first, or use --yes)
+  kia models remove <name>      Remove a local model (asks first, or use --yes)
   kia sessions                  List saved conversations
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
@@ -113,6 +132,8 @@ Options:
   --mode <mode>        suggest | ask | auto-edit | full-auto (default: ask)
   --workspace <path>   Workspace folder (default: current folder)
   --session <id>       Continue an existing session
+  --profile <profile>  low | balanced | high memory budget (default: balanced)
+  --yes                Confirm a model download or removal without a prompt
 
 Chat commands:
   /exit                Leave the chat

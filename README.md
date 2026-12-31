@@ -29,6 +29,7 @@ own computer with local open-weight models. No paid API and no account are neede
 | Monorepo, strict TypeScript, Bun, tests, lint, CI | Implemented                 |
 | `@kia/shared` paths and result helpers            | Implemented                 |
 | Model providers (Ollama, fake; OpenAI-compat)     | Ollama and fake implemented |
+| Model manager (fit report, consent pull, remove)  | Implemented                 |
 | Agent runtime with a tool loop                    | Implemented                 |
 | File, search, shell, git tools with permissions   | Implemented                 |
 | SQLite sessions, memory, backup and restore       | Implemented                 |

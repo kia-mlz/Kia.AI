@@ -3,6 +3,7 @@ import { accessSync, constants } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import type { AgentEvent, PermissionGate } from "@kia/agent-runtime";
+import { formatBytes, ModelManager, type PullProgress, type ResourceProfile } from "@kia/models";
 import type { PermissionMode } from "@kia/permissions";
 import { type ModelProvider, OllamaProvider } from "@kia/providers";
 import { databasePath, kiaHome } from "@kia/shared";
@@ -87,7 +88,10 @@ async function main(argv: string[]): Promise<number> {
     const provider = new OllamaProvider({ baseUrl: ollamaUrl() });
     switch (parsed.command) {
       case "models":
-        return await runModels(provider);
+        return await runModels(provider, settings, parsed.positionals, {
+          ...(parsed.yes ? { yes: true } : {}),
+          ...(parsed.profile ? { profile: parsed.profile } : {}),
+        });
       case "sessions":
         return runSessions(database);
       case "backup":
@@ -123,24 +127,130 @@ function parse(parsed: ReturnType<typeof parseArgs>) {
   return parsed;
 }
 
-async function runModels(provider: ModelProvider): Promise<number> {
-  const result = await provider.listModels();
+async function runModels(
+  provider: ModelProvider,
+  settings: SettingsStore,
+  positionals: string[],
+  options: { yes?: boolean; profile?: ResourceProfile },
+): Promise<number> {
+  const sub = positionals[0] ?? "list";
+  const manager = new ModelManager({
+    provider,
+    baseUrl: ollamaUrl(),
+    profile: options.profile ?? savedProfile(settings),
+  });
+  if (sub === "list") return await listModels(manager, options.profile);
+  if (sub === "pull" || sub === "remove") {
+    const name = positionals[1];
+    if (!name) {
+      line(`Usage: kia models ${sub} <name>`);
+      return 2;
+    }
+    return await changeModels(manager, sub, name, options.yes === true, options.profile, settings);
+  }
+  line(`Unknown models command: ${sub}. Use list, pull, or remove.`);
+  return 2;
+}
+
+function savedProfile(settings: SettingsStore): ResourceProfile {
+  const value = settings.get("profile");
+  return value === "low" || value === "balanced" || value === "high" ? value : "balanced";
+}
+
+async function listModels(manager: ModelManager, profile?: ResourceProfile): Promise<number> {
+  const report = await manager.report(profile);
+  if (!report.ok) {
+    line(`Error: ${report.error.message}`);
+    line(report.error.recovery);
+    return 1;
+  }
+  const hw = report.hardware;
+  const disk =
+    hw.availableDiskBytes !== undefined ? `, disk free ${formatBytes(hw.availableDiskBytes)}` : "";
+  line(
+    `Machine: ${hw.cpuModel} (${hw.arch}), ${hw.cpuCount} cores, ${formatBytes(hw.totalMemoryBytes)} memory${disk}`,
+  );
+  line(`Profile: ${report.profile}`);
+  if (report.models.length === 0) {
+    line("No models installed. Install one with: kia models pull llama3.2:3b");
+    return 0;
+  }
+  line("MODEL                       SIZE      TOOLS  VISION  CONTEXT  FIT    NOTE");
+  for (const item of report.models) {
+    const model = item.model;
+    const size = model.sizeBytes ? `${formatBytes(model.sizeBytes)}` : "-";
+    line(
+      `${model.id.padEnd(27)} ${size.padEnd(9)} ${(model.supportsTools ? "yes" : "no").padEnd(6)} ${(model.supportsVision ? "yes" : "no").padEnd(7)} ${String(model.contextWindow ?? "-").padEnd(8)} ${item.fit.status.padEnd(6)} ${item.fit.reasons[0] ?? ""}`,
+    );
+  }
+  return 0;
+}
+
+async function changeModels(
+  manager: ModelManager,
+  action: "pull" | "remove",
+  name: string,
+  yes: boolean,
+  profile: ResourceProfile | undefined,
+  settings: SettingsStore,
+): Promise<number> {
+  let confirmed = yes;
+  if (!confirmed) {
+    if (!process.stdin.isTTY) {
+      line(
+        `${action === "pull" ? "Download" : "Remove"} ${name}? Run with --yes to confirm without a prompt.`,
+      );
+      return 2;
+    }
+    const reader = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const verb = action === "pull" ? "Download" : "Remove";
+      const answer = (await reader.question(`${verb} model "${name}"? [y/N] `))
+        .trim()
+        .toLowerCase();
+      confirmed = answer === "y" || answer === "yes";
+    } finally {
+      reader.close();
+    }
+  }
+  if (!confirmed) {
+    line("Cancelled. Nothing was changed.");
+    return 1;
+  }
+  if (action === "remove") {
+    const result = await manager.remove(name, { confirmed: true });
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    line(`Removed: ${result.value.model}`);
+    return 0;
+  }
+  if (profile) settings.set("profile", profile);
+  let lastShown = 0;
+  const onProgress = (progress: PullProgress): void => {
+    const now = Date.now();
+    if (progress.completedBytes === undefined || now - lastShown < 500) return;
+    lastShown = now;
+    const percent = progress.totalBytes
+      ? ` ${Math.floor((progress.completedBytes / progress.totalBytes) * 100)}%`
+      : "";
+    line(
+      `[${progress.status}] ${formatBytes(progress.completedBytes)} / ${formatBytes(progress.totalBytes ?? 0)}${percent}`,
+    );
+  };
+  const result = await manager.pull(name, {
+    confirmed: true,
+    onProgress,
+    ...(profile ? { profile } : {}),
+  });
   if (!result.ok) {
     line(`Error: ${result.error.message}`);
     line(result.error.recovery);
     return 1;
   }
-  if (result.value.length === 0) {
-    line("No models found. Install one with: ollama pull llama3.2:3b");
-    return 0;
-  }
-  line("MODEL                       SIZE      TOOLS  VISION  CONTEXT");
-  for (const model of result.value) {
-    const size = model.sizeBytes ? `${(model.sizeBytes / 1e9).toFixed(1)}GB` : "-";
-    line(
-      `${model.id.padEnd(27)} ${size.padEnd(9)} ${(model.supportsTools ? "yes" : "no").padEnd(6)} ${(model.supportsVision ? "yes" : "no").padEnd(7)} ${model.contextWindow ?? "-"}`,
-    );
-  }
+  line(`Installed: ${result.value.model}`);
   return 0;
 }
 

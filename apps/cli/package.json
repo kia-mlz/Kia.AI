@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@kia/agent-runtime": "workspace:*",
+    "@kia/models": "workspace:*",
     "@kia/permissions": "workspace:*",
     "@kia/providers": "workspace:*",
     "@kia/shared": "workspace:*",
