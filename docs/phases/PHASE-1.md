@@ -81,14 +81,14 @@ completed with exit code 0. `bun.lock` is present for `--frozen-lockfile` in CI.
 
 ## Acceptance criteria
 
-| Criterion | Status |
-| --- | --- |
-| Clean install (`bun install`) | Passed |
-| Typecheck in strict mode | Passed |
-| Lint and format | Passed |
-| Initial tests | Passed (9/9) |
-| Build | Passed |
-| CI configuration | Present, not yet run on GitHub |
-| License and documentation | Present |
+| Criterion                     | Status                         |
+| ----------------------------- | ------------------------------ |
+| Clean install (`bun install`) | Passed                         |
+| Typecheck in strict mode      | Passed                         |
+| Lint and format               | Passed                         |
+| Initial tests                 | Passed (9/9)                   |
+| Build                         | Passed                         |
+| CI configuration              | Present, not yet run on GitHub |
+| License and documentation     | Present                        |
 
 Phase 1 meets its acceptance criteria locally. Phase 2 can start.
