@@ -9,6 +9,9 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- GitHub Pages workflow (`.github/workflows/pages.yml`) and a small static
+  landing page in `site/`, so GitHub Deployments becomes active after Pages
+  is enabled in the repository settings.
 - `@kia/providers`: `EmbeddingProvider` and `EmbedRequest` interfaces;
   `OllamaProvider.embed` through `/api/embed`; `FakeProvider.embed` with
   scripted answers or a deterministic hashed vector.

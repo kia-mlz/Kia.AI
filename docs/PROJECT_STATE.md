@@ -84,6 +84,16 @@ the repository and push it to `main` at
 `https://github.com/kia-mlz/Kia.AI.git`. Run `bun run check` before the push.
 Never commit `node_modules`, `dist`, databases, or `.env` files.
 
+## GitHub Pages and Deployments
+
+- `.github/workflows/pages.yml` publishes `site/` with GitHub Pages on every
+  push to `main` (and on manual run). It uses the `github-pages` environment,
+  so a successful run shows on the GitHub Deployments page.
+- One-time setting on GitHub: Settings → Pages → Build and deployment →
+  Source: GitHub Actions. Until this is on, the workflow fails at the Pages
+  steps. After it is on, run the workflow again (push or Actions → Pages →
+  Run workflow).
+
 ## Local mirror (macOS)
 
 - `scripts/mirror.sh` keeps a bare mirror of `origin` at

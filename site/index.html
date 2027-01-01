@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kia.AI — دستیار هوش مصنوعی محلی</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0f1115;
+        --panel: #171a21;
+        --text: #e8eaf0;
+        --muted: #a3a9b8;
+        --accent: #6aa7ff;
+        --line: #2a2f3a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.8;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 48px 20px 64px;
+      }
+      h1 {
+        font-size: 2rem;
+        margin: 0 0 8px;
+      }
+      p.lead {
+        color: var(--muted);
+        margin: 0 0 32px;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 0 0 8px;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code {
+        direction: ltr;
+        display: inline-block;
+        background: #0b0d11;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 0 6px;
+        font-size: 0.9em;
+      }
+      ul {
+        margin: 8px 0 0;
+        padding-inline-start: 20px;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin-top: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Kia.AI</h1>
+      <p class="lead">
+        یک دستیار هوش مصنوعی و عامل برنامه‌نویسی که روی رایانه‌ی خودت اجرا می‌شود. بدون سرویس پولی و
+        بدون حساب کاربری. متن فارسی و انگلیسی پشتیبانی می‌شود.
+      </p>
+
+      <section>
+        <h2>وضعیت</h2>
+        <p>
+          نسخه‌ی اولیه: برنامه‌ی خط فرمان (<code>kia</code>) کار می‌کند. میزکار گرافیکی هنوز ساخته
+          نشده است. فهرست کامل در
+          <a href="https://github.com/kia-mlz/Kia.AI/blob/main/docs/ROADMAP.md">نقشه‌راه</a> و
+          <a href="https://github.com/kia-mlz/Kia.AI/blob/main/docs/PROJECT_STATE.md">وضعیت پروژه</a>
+          است.
+        </p>
+      </section>
+
+      <section>
+        <h2>امکانات فعلی</h2>
+        <ul>
+          <li>گفتگو با مدل محلی از راه Ollama، با پخش زنده‌ی پاسخ</li>
+          <li>ابزارهای کار با فایل، جستجو، شل و گیت با حالت‌های اجازه و ثبت همه‌ی کارها</li>
+          <li>تاریخچه‌ی گفتگوها روی SQLite، پشتیبان‌گیری و بازگردانی</li>
+          <li>استخراج خاطره از گفتگوها با تأیید کاربر و جستجوی معنایی اختیاری</li>
+          <li>گردش کار برنامه‌نویسی: پیش‌نمایش diff، اجرای تست‌ها و کمک گیت</li>
+          <li>مدیر مدل: بررسی تناسب با حافظه‌ی رایانه، دریافت و حذف با اجازه</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>شروع سریع</h2>
+        <p>
+          <code>bun install</code><br />
+          <code>bun apps/cli/src/main.ts doctor</code><br />
+          <code>bun apps/cli/src/main.ts chat --workspace .</code>
+        </p>
+        <p>
+          راهنمای کامل:
+          <a href="https://github.com/kia-mlz/Kia.AI/blob/main/apps/cli/README.md">راهنمای خط فرمان</a>
+        </p>
+      </section>
+
+      <section>
+        <h2>پیوندها</h2>
+        <ul>
+          <li><a href="https://github.com/kia-mlz/Kia.AI">مخزن پروژه روی GitHub</a></li>
+          <li><a href="https://github.com/kia-mlz/Kia.AI/blob/main/README.md">README</a></li>
+          <li><a href="https://github.com/kia-mlz/Kia.AI/blob/main/CHANGELOG.md">تغییرات</a></li>
+          <li>
+            <a href="https://github.com/kia-mlz/Kia.AI/blob/main/docs/TEST_REPORT.md">گزارش تست‌ها</a>
+          </li>
+        </ul>
+      </section>
+
+      <footer>Kia.AI — مجوز Apache-2.0. این صفحه از مخزن، با GitHub Pages منتشر می‌شود.</footer>
+    </main>
+  </body>
+</html>
