@@ -154,6 +154,12 @@ databases, model weights, datasets, or `.env` files.
   (sign in, device sessions, sign out). Local `bun run check` passed (271
   tests); real HTTP smoke of the desktop API against the dev gateway passed.
   The account card was not viewed in a browser.
+- `43bdfb926344efb34ca5786ee25ae24134de42b9` — pushed and verified. CI:
+  `check` success, `deploy` success, `audit` success. Self-service API keys
+  (gateway `/v1/auth/keys*`, desktop `/api/account/keys*`, account card
+  section). Local `bun run check` passed (274 tests); real HTTP smoke of key
+  create, use, and revoke passed. The account card was not viewed in a
+  browser.
 
 ## GitHub Pages and Deployments
 
