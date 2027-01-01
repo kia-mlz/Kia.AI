@@ -140,6 +140,11 @@ databases, model weights, datasets, or `.env` files.
   password reset (schema v7, gateway routes, `DevMailer`). Local
   `bun run check` passed (267 tests); real HTTP smoke of verify and reset on
   the dev gateway passed.
+- `6a5f4643a138e08b9ebfdd233043c3e7284b07f1` — pushed and verified. CI:
+  `check` success, `deploy` success, `audit` success. Desktop cloud account
+  (sign in, device sessions, sign out). Local `bun run check` passed (271
+  tests); real HTTP smoke of the desktop API against the dev gateway passed.
+  The account card was not viewed in a browser.
 
 ## GitHub Pages and Deployments
 
