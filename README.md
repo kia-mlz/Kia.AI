@@ -69,6 +69,13 @@ bun run check   # typecheck + lint + test + build
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for details.
 
+## Local mirror (macOS)
+
+`bun run mirror` keeps a bare copy of the repository at
+`~/.kia/mirror/Kia.AI.git`. On macOS a LaunchAgent
+(`com.kiadot.kia-mirror`) runs the same script every five minutes and at login.
+See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for setup and removal.
+
 ## Repository layout
 
 ```text

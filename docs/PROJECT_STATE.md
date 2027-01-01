@@ -34,6 +34,8 @@ Next: semantic memory and memory extraction.
   `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
   Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
   `kia git status|suggest|branch|commit -m` in a temp repository.
+- Local mirror: first run cloned `origin`, second run updated it, `main` =
+  `5856928`. The LaunchAgent loaded and ran through `launchctl`.
 
 Compatibility note: `Not tested` below still applies to real model runs.
 
@@ -54,7 +56,8 @@ Compatibility note: `Not tested` below still applies to real model runs.
 2. Semantic memory: choose a local embedding model and an optional interface.
    Keyword memory works now.
 3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
-4. GitHub mirror: the destination is not defined yet; ask the user.
+4. Remote GitHub mirror to a second repository: not set up. The user has no
+   second repository yet; the local mirror below covers this for now.
 
 ## Publishing rule
 
@@ -63,9 +66,24 @@ the repository and push it to `main` at
 `https://github.com/kia-mlz/Kia.AI.git`. Run `bun run check` before the push.
 Never commit `node_modules`, `dist`, databases, or `.env` files.
 
+## Local mirror (macOS)
+
+- `scripts/mirror.sh` keeps a bare mirror of `origin` at
+  `~/.kia/mirror/Kia.AI.git` (override with `KIA_MIRROR_DIR`). It clones on the
+  first run, then runs `git remote update --prune`. It log to
+  `~/.kia/mirror.log`.
+- `bun run mirror` runs the script by hand.
+- A user LaunchAgent `com.kiadot.kia-mirror`
+  (`~/Library/LaunchAgents/com.kiadot.kia-mirror.plist`) runs the installed
+  copy `~/.kia/mirror/mirror.sh` every 300 seconds and at login. Check it with
+  `launchctl list | grep kia-mirror`. Remove it with
+  `launchctl bootout gui/$(id -u)/com.kiadot.kia-mirror`.
+- The mirror is read-only for the workflow: Kia.AI pushes only to `origin`.
+  It updates from GitHub within five minutes after a push.
+
 ## Next actions
 
 1. Automatic memory extraction from conversations (user-controlled).
 2. Semantic memory search with a local embedding model (optional).
 3. Model load/unload control and real usage measurement after load.
-4. Define the GitHub mirror destination with the user.
+4. Set up a remote mirror when the user has a second repository.

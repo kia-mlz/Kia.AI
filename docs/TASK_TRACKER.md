@@ -16,6 +16,7 @@ Updated: 2027-01-01
 - [x] Model Manager — compatibility report against detected memory, explicit pull with user consent, removal
 - [x] Phase 7: `@kia/coding` — unified diff preview, approved all-or-nothing file changes with conflict checks, test command detection and runs (`run_tests` tool), git status/branch/commit help, CLI `kia tests` and `kia git`
 - [x] Coding tests and docs (`docs/phases/PHASE-7.md`)
+- [x] Local mirror on macOS: `scripts/mirror.sh`, `bun run mirror`, LaunchAgent `com.kiadot.kia-mirror` every 300 s
 
 ## Next
 
@@ -27,4 +28,4 @@ Updated: 2027-01-01
 
 - Brand tokens and UI: need original Brand Book PDF and logo files.
 - macOS packaging and signing: need macOS, Rust, and Apple Developer resources for notarization.
-- GitHub mirror: destination not defined yet.
+- [ ] Remote GitHub mirror to a second repository (needs a destination and a token)

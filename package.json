@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "bun test",
     "build": "bun run --filter '@kia/*' build",
+    "mirror": "sh scripts/mirror.sh",
     "check": "bun run typecheck && bun run lint && bun test && bun run build"
   },
   "devDependencies": {
