@@ -59,9 +59,16 @@ The echo backend answers inside `[dev-echo]` and says that no model is running.
 | `POST /v1/auth/verify/confirm`  | no   | `{ token }` marks the email verified; single use                                                                |
 | `POST /v1/auth/password/forgot` | no   | `{ email }` sends a reset link if the account exists; always `{ ok: true }`                                     |
 | `POST /v1/auth/password/reset`  | no   | `{ token, password }` sets a new password and signs out every device session                                    |
+| `GET /v1/auth/keys`             | yes  | List the signed-in account's API keys (metadata only, never the key)                                            |
+| `POST /v1/auth/keys`            | yes  | `{ label? }` creates an API key (`kia_...`); the raw key is returned once                                       |
+| `DELETE /v1/auth/keys/<id>`     | yes  | Revoke one API key of the signed-in account                                                                     |
 
 Bearer tokens can be: a platform key from `KIA_CLOUD_KEYS` (development), an
 account API key (`kia_...`), or a session access token (`kat_...`).
+
+API key management (`/v1/auth/keys*`) needs a sign-in session (`kat_...`). An
+API key or a platform key gets `403 forbidden`: a leaked API key cannot create
+or revoke other keys.
 
 Errors are JSON `{ "error": { "code", "message" } }` with HTTP status:
 `400` invalid request, `401` bad key, `402` quota used up, `404` unknown

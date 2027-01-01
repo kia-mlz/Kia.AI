@@ -43,6 +43,14 @@ export interface AccountState {
   sessionId: string | null;
 }
 
+export interface ApiKeyRecord {
+  id: string;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
 export class AccountError extends Error {
   readonly code: string;
   readonly status: number;
@@ -206,6 +214,60 @@ export class CloudSession {
       "DELETE",
       `/v1/auth/sessions/${encodeURIComponent(sessionId)}`,
     );
+    return data.revoked === true;
+  }
+
+  async listApiKeys(): Promise<ApiKeyRecord[]> {
+    const data = await this.authorized("GET", "/v1/auth/keys");
+    const raw = Array.isArray(data.keys) ? data.keys : [];
+    return raw.flatMap((item) => {
+      if (item === null || typeof item !== "object") return [];
+      const row = item as Record<string, unknown>;
+      const id = text(row.id);
+      if (id.length === 0) return [];
+      return [
+        {
+          id,
+          label: text(row.label),
+          createdAt: text(row.createdAt),
+          lastUsedAt: typeof row.lastUsedAt === "string" ? row.lastUsedAt : null,
+          revokedAt: typeof row.revokedAt === "string" ? row.revokedAt : null,
+        },
+      ];
+    });
+  }
+
+  /** Create an API key. The raw key is returned once and never stored here. */
+  async createApiKey(
+    input: { label?: string } = {},
+  ): Promise<{ key: string; record: ApiKeyRecord }> {
+    const data = await this.authorized("POST", "/v1/auth/keys", {
+      label: input.label ?? "",
+    });
+    const raw = data.apiKey;
+    const key = text(data.key);
+    if (key.length === 0 || raw === null || typeof raw !== "object") {
+      throw new AccountError(
+        "bad_response",
+        "The cloud API sent an unexpected API key answer.",
+        502,
+      );
+    }
+    const row = raw as Record<string, unknown>;
+    return {
+      key,
+      record: {
+        id: text(row.id),
+        label: text(row.label),
+        createdAt: text(row.createdAt),
+        lastUsedAt: null,
+        revokedAt: null,
+      },
+    };
+  }
+
+  async revokeApiKey(keyId: string): Promise<boolean> {
+    const data = await this.authorized("DELETE", `/v1/auth/keys/${encodeURIComponent(keyId)}`);
     return data.revoked === true;
   }
 

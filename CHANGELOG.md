@@ -47,6 +47,10 @@ The project uses [Semantic Versioning](https://semver.org/).
   /api/account/sessions/<id>`, `/api/status` field `backend`, and the Settings
   card «حساب ابری Kia.AI». Tokens stay in memory and refresh automatically.
   `/api/chat` uses the signed-in account token instead of `KIA_CLOUD_API_KEY`.
+- Self-service API keys: `GET /v1/auth/keys`, `POST /v1/auth/keys`,
+  `DELETE /v1/auth/keys/<id>` (sign-in session only; API keys and platform
+  keys get `403 forbidden`), desktop `/api/account/keys` routes, and the API
+  key section in the account card (list, create with one-time reveal, revoke).
 - `@kia/providers`: `CloudProvider` and contract `v1` (`/v1/health`,
   `/v1/models`, `/v1/chat/stream` SSE, `/v1/embeddings`) with normalized errors
   `unauthorized` and `quota_exceeded`, cancellation, and request IDs.

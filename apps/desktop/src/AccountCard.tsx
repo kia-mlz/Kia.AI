@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   type AccountState,
+  type ApiKeyRecord,
+  createApiKey,
   type DeviceSession,
   getAccount,
   getAccountSessions,
+  getApiKeys,
   loginAccount,
   logoutAccount,
   revokeAccountSession,
+  revokeApiKey,
 } from "./api.ts";
 
 interface AccountCardProps {
@@ -20,6 +24,9 @@ function shortDate(value: string): string {
 export function AccountCard({ apiDown }: AccountCardProps) {
   const [account, setAccount] = useState<AccountState | null>(null);
   const [sessions, setSessions] = useState<DeviceSession[]>([]);
+  const [keys, setKeys] = useState<ApiKeyRecord[]>([]);
+  const [keyLabel, setKeyLabel] = useState("");
+  const [newKey, setNewKey] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,16 +41,30 @@ export function AccountCard({ apiDown }: AccountCardProps) {
     }
   }, []);
 
+  const loadKeys = useCallback(async () => {
+    try {
+      const data = await getApiKeys();
+      setKeys(data.keys);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "فهرست کلیدها خوانده نشد.");
+    }
+  }, []);
+
   const loadAccount = useCallback(async () => {
     try {
       const state = await getAccount();
       setAccount(state);
-      if (state.signedIn) await loadSessions();
-      else setSessions([]);
+      if (state.signedIn) {
+        await Promise.all([loadSessions(), loadKeys()]);
+      } else {
+        setSessions([]);
+        setKeys([]);
+        setNewKey("");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "وضعیت حساب خوانده نشد.");
     }
-  }, [loadSessions]);
+  }, [loadKeys, loadSessions]);
 
   useEffect(() => {
     if (apiDown) return;
@@ -88,6 +109,36 @@ export function AccountCard({ apiDown }: AccountCardProps) {
       await loadAccount();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "پایان دادن به نشست انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addKey() {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const created = await createApiKey(keyLabel.trim());
+      setNewKey(created.key);
+      setKeyLabel("");
+      await loadKeys();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ساخت کلید انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeKey(id: string) {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      await revokeApiKey(id);
+      await loadKeys();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "لغو کلید انجام نشد.");
     } finally {
       setBusy(false);
     }
@@ -199,6 +250,79 @@ export function AccountCard({ apiDown }: AccountCardProps) {
               </li>
             ))}
           </ul>
+
+          <h3>کلیدهای API</h3>
+          <p className="hint">
+            کلید API برای اسکریپت‌ها و خط فرمان است. کلید فقط یک بار نشان داده می‌شود و روی دیسک ذخیره
+            نمی‌شود.
+          </p>
+          {keys.length === 0 && <p className="hint">هنوز کلیدی ساخته نشده است.</p>}
+          <ul className="session-list">
+            {keys.map((item) => (
+              <li key={item.id} className="session-row">
+                <span className="session-meta">
+                  <strong dir="auto">{item.label || "API key"}</strong>
+                  <span className={`badge ${item.revokedAt ? "badge-error" : "badge-ok"}`}>
+                    {item.revokedAt ? "لغوشده" : "فعال"}
+                  </span>
+                  <span className="hint" dir="ltr">
+                    {shortDate(item.createdAt)}
+                    {item.lastUsedAt ? ` · آخرین استفاده ${shortDate(item.lastUsedAt)}` : ""}
+                  </span>
+                </span>
+                {!item.revokedAt && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => void removeKey(item.id)}
+                    disabled={busy}
+                  >
+                    لغو کلید
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <label className="field">
+              <span>نام کلید</span>
+              <input
+                type="text"
+                value={keyLabel}
+                placeholder="مثلاً laptop-cli"
+                onChange={(event) => setKeyLabel(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void addKey();
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void addKey()}
+              disabled={busy}
+            >
+              ساخت کلید
+            </button>
+          </div>
+          {newKey.length > 0 && (
+            <div className="key-reveal">
+              <p className="hint">
+                این کلید فقط همین یک بار نشان داده می‌شود. آن را در جای امن نگه دار.
+              </p>
+              <code className="key-value" dir="ltr">
+                {newKey}
+              </code>
+              <div className="row">
+                <button type="button" className="btn btn-ghost" onClick={() => setNewKey("")}>
+                  پنهان کردن
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="row">
             <button

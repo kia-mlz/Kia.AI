@@ -133,4 +133,39 @@ describe("desktop cloud session", () => {
     expect(models.ok).toBe(false);
     if (!models.ok) expect(models.error.code).toBe("unauthorized");
   });
+
+  test("creates, lists, and revokes an API key through the session", async () => {
+    const { session, gateway } = await setup();
+    await session.signIn({ email: "ali@example.com", password: "correct horse" });
+    expect(await session.listApiKeys()).toHaveLength(0);
+
+    const created = await session.createApiKey({ label: "laptop-cli" });
+    expect(created.key.startsWith("kia_")).toBe(true);
+    expect(created.record.label).toBe("laptop-cli");
+
+    const listed = await session.listApiKeys();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      id: created.record.id,
+      label: "laptop-cli",
+      revokedAt: null,
+    });
+    expect(JSON.stringify(listed)).not.toContain(created.key);
+
+    const withKey = await gateway.fetch(
+      new Request("http://gateway.test/v1/models", {
+        headers: { authorization: `Bearer ${created.key}` },
+      }),
+    );
+    expect(withKey.status).toBe(200);
+
+    expect(await session.revokeApiKey(created.record.id)).toBe(true);
+    const afterRevoke = await gateway.fetch(
+      new Request("http://gateway.test/v1/models", {
+        headers: { authorization: `Bearer ${created.key}` },
+      }),
+    );
+    expect(afterRevoke.status).toBe(401);
+    expect(await session.revokeApiKey("missing-key")).toBe(false);
+  });
 });

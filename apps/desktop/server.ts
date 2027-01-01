@@ -100,6 +100,7 @@ const ACCOUNT_ERROR_TEXT: Record<string, string> = {
   rate_limited: "درخواست‌های زیاد؛ کمی بعد دوباره امتحان کن.",
   unreachable: "به سرور ابری وصل نشدم. نشانی و اتصال را بررسی کن.",
   invalid_refresh: "نشست تمام شده است. دوباره وارد شو.",
+  forbidden: "مدیریت کلید API فقط با ورود حساب ممکن است.",
 };
 
 function accountError(cause: unknown): Response {
@@ -649,6 +650,35 @@ const server = Bun.serve({
           const revoked = await cloudSession.revokeSession(
             decodeURIComponent(accountSessionMatch[1]),
           );
+          return json({ ok: true, revoked });
+        } catch (cause) {
+          return accountError(cause);
+        }
+      }
+      if (request.method === "GET" && path === "/api/account/keys") {
+        if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
+        try {
+          return json({ keys: await cloudSession.listApiKeys() });
+        } catch (cause) {
+          return accountError(cause);
+        }
+      }
+      if (request.method === "POST" && path === "/api/account/keys") {
+        if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
+        const body = (await request.json().catch(() => ({}))) as { label?: unknown };
+        const label = typeof body.label === "string" ? body.label.trim() : "";
+        try {
+          const created = await cloudSession.createApiKey({ label });
+          return json({ ok: true, key: created.key, apiKey: created.record });
+        } catch (cause) {
+          return accountError(cause);
+        }
+      }
+      const accountKeyMatch = path.match(/^\/api\/account\/keys\/([^/]+)$/);
+      if (request.method === "DELETE" && accountKeyMatch?.[1]) {
+        if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
+        try {
+          const revoked = await cloudSession.revokeApiKey(decodeURIComponent(accountKeyMatch[1]));
           return json({ ok: true, revoked });
         } catch (cause) {
           return accountError(cause);

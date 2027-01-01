@@ -789,6 +789,80 @@ export function createGateway(options: GatewayOptions): Gateway {
     return withRequestId(jsonResponse(200, { ok: true, revoked }), requestId);
   }
 
+  /** API key management needs a signed-in session, not an API key or platform key. */
+  function sessionOnly(caller: Caller, requestId: string): Response | undefined {
+    if (!options.auth || !caller.userId || !caller.sessionId) {
+      return withRequestId(
+        errorResponse(
+          403,
+          "forbidden",
+          "API keys can be managed only with an account sign-in session.",
+        ),
+        requestId,
+      );
+    }
+    return undefined;
+  }
+
+  function handleListKeys(caller: Caller, requestId: string): Response {
+    const denied = sessionOnly(caller, requestId);
+    if (denied) return denied;
+    const keys = (options.auth?.listApiKeys(caller.userId ?? "") ?? []).map((key) => ({
+      id: key.id,
+      label: key.label,
+      createdAt: key.createdAt,
+      lastUsedAt: key.lastUsedAt,
+      revokedAt: key.revokedAt,
+    }));
+    return withRequestId(jsonResponse(200, { keys }), requestId);
+  }
+
+  async function handleCreateKey(
+    request: Request,
+    caller: Caller,
+    requestId: string,
+  ): Promise<Response> {
+    const denied = sessionOnly(caller, requestId);
+    if (denied) return denied;
+    const body = await readJsonBody(request);
+    if (!body.ok) return withRequestId(body.response, requestId);
+    const rawLabel = body.value.label;
+    if (rawLabel !== undefined && typeof rawLabel !== "string") {
+      return withRequestId(
+        errorResponse(400, "invalid_request", "`label` must be a string."),
+        requestId,
+      );
+    }
+    const label = (rawLabel ?? "").trim().slice(0, 60) || "API key";
+    const created = options.auth?.createApiKey(caller.userId ?? "", label);
+    if (!created?.ok) {
+      return withRequestId(
+        errorResponse(404, "not_found", created?.message ?? "User not found."),
+        requestId,
+      );
+    }
+    return withRequestId(
+      jsonResponse(200, {
+        key: created.key,
+        apiKey: {
+          id: created.record.id,
+          label: created.record.label,
+          createdAt: created.record.createdAt,
+          lastUsedAt: created.record.lastUsedAt,
+          revokedAt: created.record.revokedAt,
+        },
+      }),
+      requestId,
+    );
+  }
+
+  function handleRevokeKey(caller: Caller, keyId: string, requestId: string): Response {
+    const denied = sessionOnly(caller, requestId);
+    if (denied) return denied;
+    const revoked = options.auth?.revokeApiKey(caller.userId ?? "", keyId) ?? false;
+    return withRequestId(jsonResponse(200, { ok: true, revoked }), requestId);
+  }
+
   return {
     version,
     async fetch(request: Request): Promise<Response> {
@@ -831,13 +905,18 @@ export function createGateway(options: GatewayOptions): Gateway {
       const sessionPath = path.startsWith("/v1/auth/sessions/")
         ? path.slice("/v1/auth/sessions/".length)
         : undefined;
+      const apiKeyPath = path.startsWith("/v1/auth/keys/")
+        ? path.slice("/v1/auth/keys/".length)
+        : undefined;
       const known =
         path === "/v1/models" ||
         path === "/v1/chat/stream" ||
         path === "/v1/embeddings" ||
         path === "/v1/auth/me" ||
         path === "/v1/auth/sessions" ||
-        (sessionPath !== undefined && sessionPath.length > 0);
+        path === "/v1/auth/keys" ||
+        (sessionPath !== undefined && sessionPath.length > 0) ||
+        (apiKeyPath !== undefined && apiKeyPath.length > 0);
       if (!known) {
         return withRequestId(errorResponse(404, "invalid_request", "Unknown endpoint."), requestId);
       }
@@ -884,6 +963,23 @@ export function createGateway(options: GatewayOptions): Gateway {
           );
         }
         return handleRevokeSession(caller, decodeURIComponent(sessionPath), requestId);
+      }
+      if (path === "/v1/auth/keys") {
+        if (request.method === "GET") return handleListKeys(caller, requestId);
+        if (request.method === "POST") return handleCreateKey(request, caller, requestId);
+        return withRequestId(
+          errorResponse(405, "invalid_request", "Use GET or POST for this endpoint."),
+          requestId,
+        );
+      }
+      if (apiKeyPath !== undefined) {
+        if (request.method !== "DELETE") {
+          return withRequestId(
+            errorResponse(405, "invalid_request", "Use DELETE for this endpoint."),
+            requestId,
+          );
+        }
+        return handleRevokeKey(caller, decodeURIComponent(apiKeyPath), requestId);
       }
 
       if (path === "/v1/models") {

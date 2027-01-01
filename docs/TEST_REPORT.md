@@ -9,7 +9,7 @@ Updated: 2027-01-01 (V4 cloud-first change set; adds the gateway, accounts, and 
 | `bun install`       | ok, 77 packages                                 |
 | `bun run typecheck` | pass                                            |
 | `bun run lint`      | pass, 197 files                                 |
-| `bun test`          | 271 pass, 0 fail, 1476 expect() calls, 24 files |
+| `bun test`          | 274 pass, 0 fail, 1509 expect() calls, 24 files |
 | `bun run build`     | pass, packages plus Vite desktop bundle built   |
 
 Test counts changed from the previous record (250 pass, 19 files): the
@@ -19,7 +19,8 @@ tests; `packages/storage/test/auth.test.ts` adds 6 AuthStore tests and
 `apps/cloud-api/test/auth.test.ts` adds 12 gateway account/session/email tests.
 The email verification and password reset change set adds 2 AuthStore tests
 and 4 gateway tests. The desktop cloud account change set adds 4 tests in
-`apps/desktop/test/cloud-session.test.ts` (271 pass, 1476 expect() calls, 24 files).
+`apps/desktop/test/cloud-session.test.ts`, plus 2 gateway and 1 desktop test for
+self-service API keys (274 pass, 1509 expect() calls, 24 files).
 
 ## Desktop cloud account tests (`apps/desktop/test/cloud-session.test.ts`)
 
@@ -31,7 +32,14 @@ marks the current device and revoking the other device ends its access;
 sign-out clears the session and later calls fail with `unauthorized`. A real
 HTTP smoke of the desktop API against the dev gateway also passed (login,
 account, sessions, models, chat with the session token, logout). The desktop
-account card was not viewed in a browser.
+account card (sessions and API key sections) was not viewed in a browser.
+
+API key tests cover: a signed-in session creates a key (`kia_...`), the raw key
+works on model endpoints, the list hides the raw key, an API key or platform
+key gets 403 on key management, revoke ends the key (401 after), a second
+revoke reports `revoked: false`, a bad label gives 400, a default label is
+`API key`, wrong methods give 405; desktop session methods create, list, and
+revoke keys against the real gateway code.
 
 ## Account and session tests
 

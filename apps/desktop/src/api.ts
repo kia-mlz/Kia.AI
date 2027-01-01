@@ -272,3 +272,27 @@ export function getAccountSessions(): Promise<{ sessions: DeviceSession[] }> {
 export function revokeAccountSession(id: string): Promise<{ ok: boolean; revoked: boolean }> {
   return request(`/api/account/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+export interface ApiKeyRecord {
+  id: string;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export function getApiKeys(): Promise<{ keys: ApiKeyRecord[] }> {
+  return request<{ keys: ApiKeyRecord[] }>("/api/account/keys");
+}
+
+export function createApiKey(label: string): Promise<{
+  ok: boolean;
+  key: string;
+  apiKey: ApiKeyRecord;
+}> {
+  return request("/api/account/keys", { method: "POST", body: JSON.stringify({ label }) });
+}
+
+export function revokeApiKey(id: string): Promise<{ ok: boolean; revoked: boolean }> {
+  return request(`/api/account/keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+}

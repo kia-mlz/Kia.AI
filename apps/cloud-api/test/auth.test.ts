@@ -454,4 +454,98 @@ describe("gateway accounts and sessions", () => {
       expect(response.status).toBe(503);
     }
   });
+
+  test("a signed-in session can create, list, and revoke API keys", async () => {
+    const { gateway } = await setup();
+    const session = await login(gateway);
+    const authz = { authorization: `Bearer ${session.accessToken}` };
+
+    const created = await gateway.fetch(
+      json("/v1/auth/keys", { label: "laptop-cli" }, session.accessToken),
+    );
+    expect(created.status).toBe(200);
+    const body = (await created.json()) as {
+      key: string;
+      apiKey: { id: string; label: string; createdAt: string };
+    };
+    expect(body.key.startsWith("kia_")).toBe(true);
+    expect(body.apiKey).toMatchObject({ label: "laptop-cli" });
+    expect(body.apiKey.id).toBeTruthy();
+
+    // The new key works on model endpoints.
+    const withKey = await gateway.fetch(
+      new Request("http://gateway.test/v1/models", {
+        headers: { authorization: `Bearer ${body.key}` },
+      }),
+    );
+    expect(withKey.status).toBe(200);
+
+    const listed = await gateway.fetch(
+      new Request("http://gateway.test/v1/auth/keys", { headers: authz }),
+    );
+    expect(listed.status).toBe(200);
+    const listBody = (await listed.json()) as {
+      keys: Array<{ id: string; label: string; revokedAt: string | null }>;
+    };
+    expect(listBody.keys).toHaveLength(1);
+    expect(listBody.keys[0]).toMatchObject({
+      id: body.apiKey.id,
+      label: "laptop-cli",
+      revokedAt: null,
+    });
+    expect(JSON.stringify(listBody)).not.toContain(body.key);
+
+    // An API key cannot manage keys; only a sign-in session can.
+    const byKey = await gateway.fetch(json("/v1/auth/keys", {}, body.key));
+    expect(byKey.status).toBe(403);
+    expect(await byKey.json()).toMatchObject({ error: { code: "forbidden" } });
+
+    const revoked = await gateway.fetch(
+      new Request(`http://gateway.test/v1/auth/keys/${body.apiKey.id}`, {
+        method: "DELETE",
+        headers: authz,
+      }),
+    );
+    expect(revoked.status).toBe(200);
+    expect(await revoked.json()).toEqual({ ok: true, revoked: true });
+    const afterRevoke = await gateway.fetch(
+      new Request("http://gateway.test/v1/models", {
+        headers: { authorization: `Bearer ${body.key}` },
+      }),
+    );
+    expect(afterRevoke.status).toBe(401);
+
+    const again = await gateway.fetch(
+      new Request(`http://gateway.test/v1/auth/keys/${body.apiKey.id}`, {
+        method: "DELETE",
+        headers: authz,
+      }),
+    );
+    expect(await again.json()).toEqual({ ok: true, revoked: false });
+  });
+
+  test("API key routes refuse platform keys and bad input", async () => {
+    const { gateway } = await setup();
+    const platform = await gateway.fetch(
+      new Request("http://gateway.test/v1/auth/keys", {
+        headers: { authorization: "Bearer platform-key" },
+      }),
+    );
+    expect(platform.status).toBe(403);
+
+    const session = await login(gateway);
+    const badLabel = await gateway.fetch(json("/v1/auth/keys", { label: 42 }, session.accessToken));
+    expect(badLabel.status).toBe(400);
+
+    const defaultLabel = await gateway.fetch(json("/v1/auth/keys", {}, session.accessToken));
+    expect(defaultLabel.status).toBe(200);
+    expect(await defaultLabel.json()).toMatchObject({ apiKey: { label: "API key" } });
+
+    const wrongMethod = await gateway.fetch(json("/v1/auth/keys", {}, session.accessToken, "PUT"));
+    expect(wrongMethod.status).toBe(405);
+    const wrongKeyMethod = await gateway.fetch(
+      json("/v1/auth/keys/some-id", {}, session.accessToken, "POST"),
+    );
+    expect(wrongKeyMethod.status).toBe(405);
+  });
 });

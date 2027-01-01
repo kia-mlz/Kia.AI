@@ -45,6 +45,10 @@ Done in this change set:
   `/api/account/sessions`, `DELETE /api/account/sessions/<id>`; the Settings
   screen has the «حساب ابری Kia.AI» card. Tokens live in server memory only
   (no disk or keychain storage yet) and refresh automatically.
+- Self-service API keys: gateway `GET/POST /v1/auth/keys`,
+  `DELETE /v1/auth/keys/<id>` (sign-in session only; an API key or platform
+  key gets 403 `forbidden`), desktop API `/api/account/keys*`, and the API key
+  section in the account card (list, create with one-time reveal, revoke).
 
 Previous local-first work (kept): agent runtime, permissions, tools, coding
 workflow, SQLite storage, memory extraction, semantic search, skills/MCP/hooks/
@@ -56,7 +60,7 @@ desktop UI (React + Vite) with a local Bun API server.
 
 - `bun run typecheck`: pass
 - `bun run lint`: pass (197 files)
-- `bun test`: **271 pass, 0 fail** (24 files)
+- `bun test`: **274 pass, 0 fail** (24 files)
 - `bun run build`: pass (packages plus Vite desktop bundle built)
 - Cloud path smoke with no server (`KIA_CLOUD_API_URL=http://127.0.0.1:9`):
   `kia doctor` prints `[fail] Cloud API: Could not reach the Kia.AI cloud API...`;
@@ -77,7 +81,12 @@ desktop UI (React + Vite) with a local Bun API server.
   `MacBook` session; `/api/status` reports backend `cloud`; `/api/models` lists
   `dev-echo-chat`; `/api/chat` returns the `[dev-echo]` answer through the
   session token; logout gives 200 and `/api/account/sessions` then gives 401.
-- The desktop account card was not viewed in a browser preview.
+- API key smoke over real HTTP (desktop API + dev gateway): sign in; create
+  key `laptop-cli` returns `kia_...`; list hides the raw key; the key works on
+  gateway `/v1/models` (200); revoke gives `revoked: true`; the revoked key
+  gets 401.
+- The desktop account card (sessions and API key sections) was not viewed in a
+  browser preview.
 
 ## Known bugs and gaps
 
