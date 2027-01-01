@@ -9,6 +9,15 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/media`: `MediaBackend` interface with image understanding, image
+  generation, image edit, audio transcription, and video generation;
+  `MediaCapabilities`; `MediaError`; `UnavailableMediaBackend` (default,
+  clear `unsupported` errors); `FakeMediaBackend` (marked FAKE outputs);
+  `MediaQueue` with audit records.
+- `@kia/storage`: schema v3 `media_jobs` table and `MediaJobStore`.
+- CLI: `kia media [list|image|edit|understand|audio|video|run|cancel]` and
+  `--backend none|fake`.
+- Phase report `docs/phases/PHASE-9.md`.
 - `@kia/extensions`: skills (`SKILL.md` with front matter), plugin discovery
   (`plugin.json` in `$KIA_HOME/plugins` and `<workspace>/.kia/plugins`),
   plugins disabled by default with enable/disable settings, `pre_tool_use`

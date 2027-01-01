@@ -10,6 +10,7 @@ export const CLI_COMMANDS = [
   "memory",
   "skills",
   "plugins",
+  "media",
   "backup",
   "restore",
   "tests",
@@ -40,6 +41,8 @@ export interface ParsedArgs {
   keepAlive?: string;
   /** Commit message for `kia git commit`. */
   message?: string;
+  /** Media backend name (`kia media --backend fake`). */
+  backend?: string;
   /** Test timeout in milliseconds. */
   timeoutMs?: number;
   profile?: ResourceProfile;
@@ -160,6 +163,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         }
         parsed.keepAlive = value.trim();
         break;
+      case "backend":
+        if (!value || value.trim().length === 0) {
+          return { ...parsed, error: "--backend needs a value." };
+        }
+        parsed.backend = value.trim();
+        break;
       case "help":
         parsed.command = "help";
         break;
@@ -203,6 +212,15 @@ Usage:
   kia plugins [list]            List discovered plugins and their state
   kia plugins enable <name>     Enable a plugin's skills, MCP servers, and hooks
   kia plugins disable <name>    Disable a plugin
+  kia media [list]              List media jobs
+  kia media image <prompt>      Queue an image generation job (add --run to run now)
+  kia media edit <file> <text>  Queue an image edit job (add --run to run now)
+  kia media understand <file> [question]
+                                Queue an image understanding job (add --run)
+  kia media audio <file>        Queue an audio transcription job (add --run)
+  kia media video <prompt>      Queue a video generation job (add --run)
+  kia media run                 Process queued media jobs (--backend fake|none)
+  kia media cancel <id>         Cancel a queued media job
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
   kia tests [name] [options]    List project test commands; --run executes one
@@ -228,6 +246,7 @@ Options:
   --embed-model <name> Embedding model for semantic memory search
                        (default: setting "memory.embeddingModel", else nomic-embed-text)
   --keep-alive <value> How long a loaded model stays in memory (default 5m)
+  --backend <name>     Media backend: none | fake (default: setting "media.backend", else none)
 
 Chat commands:
   /exit                Leave the chat

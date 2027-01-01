@@ -9,9 +9,11 @@ detection and runs, git branch and commit help; CLI `kia tests` and `kia git`),
 memory extraction done (`@kia/memory`, `kia memory`), optional semantic
 memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
 `kia memory search --semantic`), model load/unload with measured memory done
-(`kia models loaded|load|unload`), and Phase 8 done (`@kia/extensions`:
-skills, MCP tools, hooks, disabled-by-default plugins, `kia skills|plugins`).
-Next: Phase 9 (multimodal) or Phase 5 (desktop).
+(`kia models loaded|load|unload`), Phase 8 done (`@kia/extensions`:
+skills, MCP tools, hooks, disabled-by-default plugins, `kia skills|plugins`),
+and Phase 9 done (`@kia/media`: media backend interfaces, fake and unavailable
+backends, SQLite media queue, `kia media`).
+Next: Phase 10 (evolution) or Phase 5 (desktop).
 
 ## Completed
 
@@ -40,15 +42,19 @@ Next: Phase 9 (multimodal) or Phase 5 (desktop).
 - Phase 8: `@kia/extensions` with skills, MCP stdio tools, `pre_tool_use`
   hooks, plugin discovery with explicit enable, and CLI `kia skills` and
   `kia plugins` (`docs/phases/PHASE-8.md`).
+- Phase 9: `@kia/media` with `MediaBackend` interfaces for image
+  understanding, image generation, image edit, audio transcription, and video
+  generation; `none` and `fake` backends; schema v3 `media_jobs` queue with
+  audit records; CLI `kia media` (`docs/phases/PHASE-9.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 208 passed, 0 failed (13 files)
-- `bun run build`: 11 packages built
-- Schema: latest version 2 (v1 databases migrate in place).
+- `bun test`: 218 passed, 0 failed (14 files)
+- `bun run build`: 12 packages built
+- Schema: latest version 3 (older databases migrate in place).
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
   `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
   Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
@@ -129,4 +135,5 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 1. Set up a remote mirror when the user has a second repository.
 2. Optional model-assisted memory extraction on top of the rule-based one.
 3. Hybrid ranking (keyword plus semantic score) if wanted.
-4. Phase 9: multimodal interfaces and media queue.
+4. Phase 10: evolution (trajectories, proposals, checks, rollback).
+5. A real local media backend adapter when one is chosen (image, speech).

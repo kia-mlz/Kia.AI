@@ -133,6 +133,30 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    name: "media_jobs",
+    sql: `
+      CREATE TABLE media_jobs (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('image_generate', 'image_edit', 'image_understand', 'audio_transcribe', 'video_generate')),
+        prompt TEXT NOT NULL DEFAULT '',
+        input_path TEXT,
+        status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed', 'cancelled')),
+        backend TEXT,
+        result_path TEXT,
+        result_text TEXT,
+        error_code TEXT,
+        error_message TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        started_at TEXT,
+        finished_at TEXT
+      );
+      CREATE INDEX idx_media_jobs_status ON media_jobs(status);
+      CREATE INDEX idx_media_jobs_created ON media_jobs(created_at);
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.reduce(

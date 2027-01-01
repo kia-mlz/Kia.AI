@@ -21,6 +21,12 @@ import {
   skillsPrompt,
 } from "@kia/extensions";
 import {
+  FakeMediaBackend,
+  type MediaBackend,
+  MediaQueue,
+  UnavailableMediaBackend,
+} from "@kia/media";
+import {
   getEmbeddingModel,
   getExtractionMode,
   indexMemories,
@@ -47,12 +53,14 @@ import {
   backupDatabase,
   backupFilePath,
   KiaDatabase,
+  MediaJobStore,
   MemoryEmbeddingStore,
   MemoryStore,
   RestoreError,
   restoreDatabase,
   SessionStore,
   SettingsStore,
+  SqliteAuditLog,
 } from "@kia/storage";
 import type { KiaTool } from "@kia/tools";
 import { HELP_TEXT, parseArgs } from "./args.ts";
@@ -140,6 +148,8 @@ async function main(argv: string[]): Promise<number> {
         return await runSkillsCommand(database, options, parsed);
       case "plugins":
         return await runPluginsCommand(database, options, parsed);
+      case "media":
+        return await runMediaCommand(database, options, parsed);
       case "backup":
         return runBackup(database, settings);
       case "doctor":
@@ -1089,6 +1099,153 @@ async function runPluginsCommand(
   }
   line("Usage: kia plugins [list|enable <name>|disable <name>]");
   return 2;
+}
+
+function mediaBackend(name: string): MediaBackend | undefined {
+  if (name === "fake") return new FakeMediaBackend();
+  if (name === "none") return new UnavailableMediaBackend();
+  return undefined;
+}
+
+function printMediaJob(job: {
+  id: string;
+  status: string;
+  kind: string;
+  prompt: string;
+  inputPath?: string;
+  backend?: string;
+  resultPath?: string;
+  resultText?: string;
+  errorCode?: string;
+  errorMessage?: string;
+}): void {
+  const detail =
+    job.status === "done"
+      ? (job.resultPath ?? job.resultText ?? "")
+      : job.status === "failed"
+        ? `${job.errorCode ?? "error"}: ${job.errorMessage ?? ""}`
+        : job.prompt || job.inputPath || "";
+  line(
+    `${job.id}  ${job.status.padEnd(9)} ${job.kind.padEnd(16)} ${(job.backend ?? "-").padEnd(5)} ${detail}`,
+  );
+}
+
+async function runMediaCommand(
+  database: KiaDatabase,
+  options: ResolvedOptions,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const settings = new SettingsStore(database);
+  const store = new MediaJobStore(database);
+  const queue = new MediaQueue({ store, audit: new SqliteAuditLog(database) });
+  const sub = parsed.positionals[0] ?? "list";
+  if (sub === "list") {
+    const jobs = store.list({ limit: 30 });
+    if (jobs.length === 0) {
+      line("No media jobs.");
+      return 0;
+    }
+    for (const job of jobs) printMediaJob(job);
+    return 0;
+  }
+  if (sub === "cancel") {
+    const id = parsed.positionals[1];
+    if (!id) {
+      line("Usage: kia media cancel <id>");
+      return 2;
+    }
+    if (!queue.cancel(id)) {
+      line(`No queued media job with id: ${id}`);
+      return 1;
+    }
+    line(`Cancelled media job ${id}.`);
+    return 0;
+  }
+  const backendName = parsed.backend ?? settings.get("media.backend") ?? "none";
+  const backend = mediaBackend(backendName);
+  if (!backend) {
+    line(`Unknown media backend: ${backendName}. Available: none, fake.`);
+    return 2;
+  }
+  if (sub === "run") {
+    queue.requeueRunning();
+    const summary = await queue.runAll(backend);
+    if (summary.processed === 0) {
+      line("No queued media jobs.");
+      return 0;
+    }
+    for (const job of summary.jobs) {
+      if (job.status === "done") {
+        line(`[done] ${job.kind} ${job.id}: ${job.resultPath ?? job.resultText ?? ""}`);
+      } else {
+        line(`[failed] ${job.kind} ${job.id}: ${job.errorCode}: ${job.errorMessage}`);
+      }
+      if (job.status === "failed") {
+        line(
+          "Hint: run with --backend fake for a test backend, or configure a real media backend.",
+        );
+      }
+    }
+    line(`Processed ${summary.processed} job(s): ${summary.done} done, ${summary.failed} failed.`);
+    return summary.failed > 0 ? 1 : 0;
+  }
+  const rest = parsed.positionals.slice(1);
+  const inputPath = (value: string | undefined): string | undefined =>
+    value ? resolve(options.workspace, value) : undefined;
+  let input: Parameters<MediaQueue["enqueue"]>[0] | undefined;
+  if (sub === "image" || sub === "video") {
+    const prompt = rest.join(" ").trim();
+    if (prompt.length === 0) {
+      line(`Usage: kia media ${sub} <prompt> [--run] [--backend none|fake]`);
+      return 2;
+    }
+    input = { kind: sub === "image" ? "image_generate" : "video_generate", prompt };
+  } else if (sub === "edit") {
+    const file = inputPath(rest[0]);
+    const instruction = rest.slice(1).join(" ").trim();
+    if (!file || instruction.length === 0) {
+      line("Usage: kia media edit <file> <instruction> [--run] [--backend none|fake]");
+      return 2;
+    }
+    input = { kind: "image_edit", prompt: instruction, inputPath: file };
+  } else if (sub === "understand") {
+    const file = inputPath(rest[0]);
+    if (!file) {
+      line("Usage: kia media understand <file> [question] [--run] [--backend none|fake]");
+      return 2;
+    }
+    input = { kind: "image_understand", prompt: rest.slice(1).join(" ").trim(), inputPath: file };
+  } else if (sub === "audio") {
+    const file = inputPath(rest[0]);
+    if (!file) {
+      line("Usage: kia media audio <file> [--run] [--backend none|fake]");
+      return 2;
+    }
+    input = { kind: "audio_transcribe", inputPath: file };
+  } else {
+    line(
+      "Usage: kia media [list|image <prompt>|edit <file> <text>|understand <file> [question]|audio <file>|video <prompt>|run|cancel <id>]",
+    );
+    return 2;
+  }
+  const job = queue.enqueue(input);
+  line(`Queued ${job.kind} job ${job.id}.`);
+  if (!parsed.run) {
+    line("Run queued jobs with: kia media run");
+    return 0;
+  }
+  const ran = await queue.runNext(backend);
+  if (!ran) {
+    line("No queued media jobs.");
+    return 0;
+  }
+  if (ran.status === "done") {
+    line(`[done] ${ran.kind}: ${ran.resultPath ?? ran.resultText ?? ""}`);
+    return 0;
+  }
+  line(`[failed] ${ran.kind}: ${ran.errorCode}: ${ran.errorMessage}`);
+  line("Hint: run with --backend fake for a test backend, or configure a real media backend.");
+  return 1;
 }
 
 async function runChat(

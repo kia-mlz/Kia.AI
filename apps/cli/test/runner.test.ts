@@ -112,6 +112,16 @@ describe("parseArgs", () => {
     expect(parseArgs(["plugins"]).command).toBe("plugins");
   });
 
+  test("parses the media command and --backend", () => {
+    const parsed = parseArgs(["media", "image", "a", "red", "cat", "--backend", "fake", "--run"]);
+    expect(parsed.command).toBe("media");
+    expect(parsed.positionals).toEqual(["image", "a", "red", "cat"]);
+    expect(parsed.backend).toBe("fake");
+    expect(parsed.run).toBe(true);
+    expect(parseArgs(["media", "--backend=none"]).backend).toBe("none");
+    expect(parseArgs(["media"]).positionals).toEqual([]);
+  });
+
   test("parses model load options", () => {
     const loaded = parseArgs(["models", "load", "llama3.2:3b", "--keep-alive", "10m"]);
     expect(loaded.positionals).toEqual(["load", "llama3.2:3b"]);

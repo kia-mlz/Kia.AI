@@ -42,8 +42,12 @@ provider, or a specific media backend. `shared` imports no other package.
 
 ## 2.1 Planned interfaces
 
-- `MediaBackend`: `capabilities()`, `generateImage()`, `generateVideo()`,
-  `healthCheck()`. Jobs run in a queue and never block chat.
+- `MediaBackend` (implemented in Phase 9, `@kia/media`): `capabilities()`,
+  `healthCheck()`, `generateImage()`, `editImage()`, `understandImage()`,
+  `transcribeAudio()`, `generateVideo()`. Jobs run in a persistent SQLite
+  queue one at a time and never block chat. Backends so far: `none` and
+  `fake`.
+- (planned)
 - `ToolDefinition`: name, description, JSON schemas, permission level, timeout,
   `execute()`. Output is summarized and capped before it enters context.
 

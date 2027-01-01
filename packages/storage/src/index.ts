@@ -17,6 +17,15 @@ export {
 } from "./embeddings.ts";
 export { type AppEventRecord, AppEventStore } from "./events.ts";
 export {
+  type CreateMediaJobInput,
+  type ListMediaJobsOptions,
+  MEDIA_JOB_KINDS,
+  type MediaJobKind,
+  type MediaJobRecord,
+  type MediaJobStatus,
+  MediaJobStore,
+} from "./media.ts";
+export {
   type CreateMemoryInput,
   type CreateMemoryResult,
   MEMORY_CATEGORIES,

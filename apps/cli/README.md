@@ -48,6 +48,14 @@ ollama pull llama3.2:3b
 | `skills [list]`, `skills show <name>`             | List skills or show one                                                            |
 | `plugins [list]`                                  | List plugins (`plugin.json` folders) and their state                               |
 | `plugins enable <name>`, `plugins disable <name>` | Turn a plugin's skills, MCP tools, and hooks on or off                             |
+| `media [list]`                                    | List media jobs and their state                                                    |
+| `media image <prompt>`                            | Queue an image generation job (add `--run`)                                        |
+| `media edit <file> <instruction>`                 | Queue an image edit job (add `--run`)                                              |
+| `media understand <file> [question]`              | Queue an image understanding job (add `--run`)                                     |
+| `media audio <file>`                              | Queue an audio transcription job (add `--run`)                                     |
+| `media video <prompt>`                            | Queue a video generation job (add `--run`)                                         |
+| `media run`                                       | Process queued media jobs one at a time (`--backend none\|fake`)                   |
+| `media cancel <id>`                               | Cancel a queued media job                                                          |
 | `backup`                                          | Write a consistent database backup to `~/.kia/backups`                             |
 | `restore <file>`                                  | Restore the database from a backup                                                 |
 | `doctor`                                          | Check database, workspace, and model server                                        |
@@ -55,17 +63,18 @@ ollama pull llama3.2:3b
 
 ## Options and environment
 
-| Item            | Default                                                           |
-| --------------- | ----------------------------------------------------------------- |
-| `--model`       | setting `model`, `KIA_MODEL`, else `llama3.2:3b`                  |
-| `--semantic`    | Search memories by meaning (needs a local embedding model)        |
-| `--embed-model` | setting `memory.embeddingModel`, else `nomic-embed-text`          |
-| `--keep-alive`  | `5m`; how long a loaded model stays in memory (`kia models load`) |
-| `--mode`        | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)                |
-| `--workspace`   | current folder                                                    |
-| `--session`     | new session                                                       |
-| `KIA_HOME`      | `~/.kia`                                                          |
-| `OLLAMA_HOST`   | `http://127.0.0.1:11434`                                          |
+| Item            | Default                                                                   |
+| --------------- | ------------------------------------------------------------------------- |
+| `--model`       | setting `model`, `KIA_MODEL`, else `llama3.2:3b`                          |
+| `--semantic`    | Search memories by meaning (needs a local embedding model)                |
+| `--embed-model` | setting `memory.embeddingModel`, else `nomic-embed-text`                  |
+| `--keep-alive`  | `5m`; how long a loaded model stays in memory (`kia models load`)         |
+| `--backend`     | setting `media.backend`, else `none` (`none` = no backend, `fake` = test) |
+| `--mode`        | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)                        |
+| `--workspace`   | current folder                                                            |
+| `--session`     | new session                                                               |
+| `KIA_HOME`      | `~/.kia`                                                                  |
+| `OLLAMA_HOST`   | `http://127.0.0.1:11434`                                                  |
 
 ## Chat commands
 
@@ -117,6 +126,17 @@ ollama pull llama3.2:3b
   environment plus `KIA_TOOL_NAME`, `KIA_TOOL_ARGS`, `KIA_HOOK_EVENT`, and
   `KIA_WORKSPACE`. Exit code 0 allows; exit code 2 denies with the first line
   of stderr as the reason; any other result denies.
+
+## Media
+
+- Media jobs are stored in SQLite and run one at a time. Chat is never blocked.
+- The default backend is `none`: every action fails with a clear
+  `unsupported` error. `--backend fake` is a test backend; its files are SVG
+  files marked FAKE and its text starts with `[fake ...]`.
+- Generated files go to `$KIA_HOME/artifacts`.
+- Video generation is off by default and is expected to be unsupported on
+  16 GB Apple Silicon.
+- Each processed job writes one audit record and stays in the job history.
 
 ## Safety
 
