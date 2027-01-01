@@ -3,6 +3,8 @@ import { ProviderError } from "./errors.ts";
 import {
   type ChatMessage,
   type ChatRequest,
+  type EmbeddingProvider,
+  type EmbedRequest,
   estimateTokens,
   type ModelInfo,
   type ModelProvider,
@@ -27,6 +29,11 @@ export interface FakeProviderOptions {
   chunkSize?: number;
   /** Delay between streamed chunks in milliseconds. Defaults to 0. */
   chunkDelayMs?: number;
+  /**
+   * Scripted `embed` answers, one vector list per call. When empty, a
+   * deterministic hashed vector is used.
+   */
+  embeddings?: number[][][];
 }
 
 /**
@@ -34,14 +41,16 @@ export interface FakeProviderOptions {
  * order and records every request. Its `id` is `fake` and its messages carry
  * no hidden marker, so tests must not treat it as a real model.
  */
-export class FakeProvider implements ModelProvider {
+export class FakeProvider implements ModelProvider, EmbeddingProvider {
   readonly id = "fake";
   readonly requests: ChatRequest[] = [];
+  readonly embedRequests: EmbedRequest[] = [];
   private readonly answers: FakeAnswer[];
   private readonly models: ModelInfo[];
   private readonly healthy: boolean;
   private readonly chunkSize: number;
   private readonly chunkDelayMs: number;
+  private readonly embeddingAnswers: number[][][];
 
   constructor(answers: FakeAnswer[] = [], options: FakeProviderOptions = {}) {
     this.answers = [...answers];
@@ -59,6 +68,7 @@ export class FakeProvider implements ModelProvider {
     this.healthy = options.healthy ?? true;
     this.chunkSize = Math.max(1, options.chunkSize ?? 8);
     this.chunkDelayMs = Math.max(0, options.chunkDelayMs ?? 0);
+    this.embeddingAnswers = [...(options.embeddings ?? [])];
   }
 
   async chat(request: ChatRequest): Promise<Result<ChatMessage, ProviderError>> {
@@ -114,6 +124,31 @@ export class FakeProvider implements ModelProvider {
     };
   }
 
+  async embed(request: EmbedRequest): Promise<Result<number[][], ProviderError>> {
+    this.embedRequests.push(request);
+    if (request.signal?.aborted) {
+      return {
+        ok: false,
+        error: new ProviderError({ code: "cancelled", message: "The request was cancelled." }),
+      };
+    }
+    if (!this.healthy) return this.down();
+    const scripted = this.embeddingAnswers.shift();
+    if (scripted) {
+      if (scripted.length !== request.input.length) {
+        return {
+          ok: false,
+          error: new ProviderError({
+            code: "bad_response",
+            message: "FakeProvider scripted embeddings do not match the input count.",
+          }),
+        };
+      }
+      return ok(scripted.map((vector) => [...vector]));
+    }
+    return ok(request.input.map((text) => fakeHashedVector(text)));
+  }
+
   async listModels(): Promise<Result<ModelInfo[], ProviderError>> {
     if (!this.healthy) return this.down();
     return ok([...this.models]);
@@ -165,6 +200,26 @@ export class FakeProvider implements ModelProvider {
     if (next.fail) return { ok: false, error: next.fail };
     return ok(next);
   }
+}
+
+/**
+ * Deterministic bag-of-words vector for tests: each word adds 1 to one of 16
+ * slots, then the vector is normalized. Shared words give a positive cosine.
+ */
+export function fakeHashedVector(text: string, dimensions = 16): number[] {
+  const vector = new Array<number>(dimensions).fill(0);
+  for (const word of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (word.length === 0) continue;
+    let hash = 0;
+    for (const char of word) {
+      const code = char.codePointAt(0);
+      hash = (hash * 31 + (code ?? 0)) % 1_000_003;
+    }
+    const slot = hash % dimensions;
+    vector[slot] = (vector[slot] ?? 0) + 1;
+  }
+  const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return norm === 0 ? vector : vector.map((value) => value / norm);
 }
 
 /** Helper to build a valid tool spec for tests. */

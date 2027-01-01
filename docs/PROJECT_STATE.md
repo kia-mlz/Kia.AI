@@ -5,8 +5,10 @@ Updated: 2027-01-01
 ## Current phase
 
 Phase 7 done (`@kia/coding`: diff preview, approved file changes, project test
-detection and runs, git branch and commit help; CLI `kia tests` and `kia git`)
-and memory extraction done (`@kia/memory`, `kia memory`). Next: semantic memory.
+detection and runs, git branch and commit help; CLI `kia tests` and `kia git`),
+memory extraction done (`@kia/memory`, `kia memory`), and optional semantic
+memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
+`kia memory search --semantic`). Next: model load/unload control.
 
 ## Completed
 
@@ -25,14 +27,19 @@ and memory extraction done (`@kia/memory`, `kia memory`). Next: semantic memory.
 - Memory extraction: rule-based candidates from user messages, secret filter,
   deduplication, `off`/`ask`/`auto` modes, CLI `kia memory`
   (`docs/phases/MEMORY-EXTRACTION.md`).
+- Semantic memory search: optional local embeddings (`OllamaProvider.embed`),
+  schema v2 `memory_embeddings`, `MemoryEmbeddingStore`, `indexMemories`,
+  `semanticSearch`, `kia memory index|search --semantic`
+  (`docs/phases/SEMANTIC-MEMORY.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 174 passed, 0 failed (11 files)
+- `bun test`: 187 passed, 0 failed (12 files)
 - `bun run build`: 10 packages built
+- Schema: latest version 2 (v1 databases migrate in place).
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
   `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
   Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
@@ -40,6 +47,10 @@ and memory extraction done (`@kia/memory`, `kia memory`). Next: semantic memory.
   Memory manual runs in a temp `KIA_HOME`: `kia memory mode`, `add` (saved,
   duplicate, secret refused), `list`, `search`, `extract` (no `--yes` exit 2,
   `--yes` saved 2, again none), `delete`.
+  Semantic manual runs: keyword `search` unchanged; `search --semantic`,
+  `index`, and `index --embed-model missing-model` print the provider error,
+  the `ollama serve` hint, and the keyword fallback note, exit 1 (Ollama not
+  installed).
 - Local mirror: first run cloned `origin`, second run updated it, `main` =
   `5856928`. The LaunchAgent loaded and ran through `launchctl`.
 
@@ -59,8 +70,9 @@ Compatibility note: `Not tested` below still applies to real model runs.
 
 1. Phase 5 (desktop) is blocked on Brand Book assets and Rust. In the meantime
    the CLI is the user-facing app.
-2. Semantic memory: choose a local embedding model and an optional interface.
-   Keyword memory and rule-based extraction work now.
+2. Semantic memory: local embeddings through Ollama are supported with
+   `nomic-embed-text` as the default. A real embedding model run is not tested
+   yet because Ollama is not installed here.
 3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
 4. Remote GitHub mirror to a second repository: not set up. The user has no
    second repository yet; the local mirror below covers this for now.
@@ -92,7 +104,7 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 
 ## Next actions
 
-1. Semantic memory search with a local embedding model (optional).
-2. Model load/unload control and real usage measurement after load.
-3. Set up a remote mirror when the user has a second repository.
-4. Optional model-assisted memory extraction on top of the rule-based one.
+1. Model load/unload control and real usage measurement after load.
+2. Set up a remote mirror when the user has a second repository.
+3. Optional model-assisted memory extraction on top of the rule-based one.
+4. Hybrid ranking (keyword plus semantic score) if wanted.

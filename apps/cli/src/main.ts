@@ -13,23 +13,33 @@ import {
   truncateDiff,
 } from "@kia/coding";
 import {
+  getEmbeddingModel,
   getExtractionMode,
+  indexMemories,
   isMemoryExtractionMode,
   looksLikeSecret,
   MEMORY_EXTRACTION_MODES,
   type MemoryCandidate,
   pendingCandidates,
   saveMemories,
+  semanticSearch,
+  setEmbeddingModel,
   setExtractionMode,
 } from "@kia/memory";
 import { formatBytes, ModelManager, type PullProgress, type ResourceProfile } from "@kia/models";
 import { PermissionEngine, type PermissionMode } from "@kia/permissions";
-import { type ModelProvider, OllamaProvider } from "@kia/providers";
+import {
+  type EmbeddingProvider,
+  type ModelProvider,
+  OllamaProvider,
+  type ProviderError,
+} from "@kia/providers";
 import { databasePath, kiaHome } from "@kia/shared";
 import {
   backupDatabase,
   backupFilePath,
   KiaDatabase,
+  MemoryEmbeddingStore,
   MemoryStore,
   RestoreError,
   restoreDatabase,
@@ -115,7 +125,7 @@ async function main(argv: string[]): Promise<number> {
       case "sessions":
         return runSessions(database);
       case "memory":
-        return await runMemoryCommand(database, parsed);
+        return await runMemoryCommand(database, parsed, provider);
       case "backup":
         return runBackup(database, settings);
       case "doctor":
@@ -299,9 +309,81 @@ function printMemory(memory: { id: string; category: string; content: string }):
   line(`${memory.id}  [${memory.category}]  ${memory.content}`);
 }
 
+function printEmbedError(error: ProviderError, model: string): void {
+  line(`Error: ${error.message}`);
+  line(error.recovery);
+  if (error.code === "model_not_found") {
+    line(`Embedding model "${model}" is not installed. Install it with: kia models pull ${model}`);
+  }
+  line("Keyword search still works: kia memory search <text>");
+}
+
+async function runMemoryIndex(
+  database: KiaDatabase,
+  parsed: ReturnType<typeof parseArgs>,
+  embedder: EmbeddingProvider,
+): Promise<number> {
+  const settings = new SettingsStore(database);
+  const model = parsed.embedModel ?? getEmbeddingModel(settings);
+  if (parsed.embedModel) setEmbeddingModel(settings, parsed.embedModel);
+  const result = await indexMemories(
+    embedder,
+    new MemoryEmbeddingStore(database),
+    new MemoryStore(database),
+    { model, ...(parsed.category ? { category: parsed.category } : {}) },
+  );
+  if (!result.ok) {
+    printEmbedError(result.error, model);
+    return 1;
+  }
+  line(
+    `Embedded ${result.value.embedded} memories with ${model} (${result.value.skipped} already up to date).`,
+  );
+  return 0;
+}
+
+async function runSemanticMemorySearch(
+  database: KiaDatabase,
+  parsed: ReturnType<typeof parseArgs>,
+  embedder: EmbeddingProvider,
+  query: string,
+): Promise<number> {
+  const settings = new SettingsStore(database);
+  const model = parsed.embedModel ?? getEmbeddingModel(settings);
+  if (parsed.embedModel) setEmbeddingModel(settings, parsed.embedModel);
+  const store = new MemoryStore(database);
+  const embeddings = new MemoryEmbeddingStore(database);
+  const filter = parsed.category ? { category: parsed.category } : {};
+  const indexed = await indexMemories(embedder, embeddings, store, { model, ...filter });
+  if (!indexed.ok) {
+    printEmbedError(indexed.error, model);
+    return 1;
+  }
+  const hits = await semanticSearch(embedder, embeddings, store, query, {
+    model,
+    limit: 10,
+    ...filter,
+  });
+  if (!hits.ok) {
+    printEmbedError(hits.error, model);
+    return 1;
+  }
+  if (hits.value.length === 0) {
+    line("No matching memories.");
+    return 0;
+  }
+  for (const hit of hits.value) {
+    line(
+      `${hit.memory.id}  [${hit.memory.category}]  ${hit.memory.content}  (score ${hit.score.toFixed(3)})`,
+    );
+  }
+  return 0;
+}
+
 async function runMemoryCommand(
   database: KiaDatabase,
   parsed: ReturnType<typeof parseArgs>,
+  embedder: EmbeddingProvider,
 ): Promise<number> {
   const store = new MemoryStore(database);
   const settings = new SettingsStore(database);
@@ -316,11 +398,17 @@ async function runMemoryCommand(
     for (const memory of memories) printMemory(memory);
     return 0;
   }
+  if (sub === "index") {
+    return await runMemoryIndex(database, parsed, embedder);
+  }
   if (sub === "search") {
     const query = parsed.positionals.slice(1).join(" ").trim();
     if (query.length === 0) {
-      line("Usage: kia memory search <text>");
+      line("Usage: kia memory search <text> [--semantic]");
       return 2;
+    }
+    if (parsed.semantic) {
+      return await runSemanticMemorySearch(database, parsed, embedder, query);
     }
     const memories = store.search(query, { ...(category ? { category } : {}), limit: 20 });
     if (memories.length === 0) {
@@ -440,7 +528,9 @@ async function runMemoryCommand(
     }
     return 0;
   }
-  line("Usage: kia memory [list|search <text>|add <text>|delete <id>|mode [off|ask|auto]|extract]");
+  line(
+    "Usage: kia memory [list|search <text> [--semantic]|index|add <text>|delete <id>|mode [off|ask|auto]|extract]",
+  );
   return 2;
 }
 

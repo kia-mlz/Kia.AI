@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   FakeProvider,
+  fakeHashedVector,
   OllamaProvider,
   ProviderError,
   type StreamEvent,
@@ -72,6 +73,40 @@ describe("FakeProvider", () => {
     const health = await down.health();
     expect(health.ok).toBe(false);
     if (!health.ok) expect(health.error.code).toBe("provider_unavailable");
+  });
+
+  test("embeds with a deterministic hashed vector or scripted answers", async () => {
+    const provider = new FakeProvider([], {
+      embeddings: [
+        [[1, 0]],
+        [
+          [1, 0],
+          [0, 1],
+        ],
+      ],
+    });
+    const mismatch = await provider.embed({ model: "embed-m", input: ["a", "b"] });
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) expect(mismatch.error.code).toBe("bad_response");
+    const scripted = await provider.embed({ model: "embed-m", input: ["a", "b"] });
+    expect(scripted).toEqual({
+      ok: true,
+      value: [
+        [1, 0],
+        [0, 1],
+      ],
+    });
+    expect(provider.embedRequests).toHaveLength(2);
+
+    const hashed = await provider.embed({ model: "embed-m", input: ["red apple", "green apple"] });
+    expect(hashed.ok).toBe(true);
+    if (hashed.ok) {
+      expect(hashed.value).toHaveLength(2);
+      expect(hashed.value[0]).toHaveLength(16);
+      expect(hashed.value[0]).not.toEqual(hashed.value[1]);
+      expect(hashed.value[0]).toEqual(fakeHashedVector("red apple"));
+    }
+    expect(await provider.embed({ model: "embed-m", input: [] })).toEqual({ ok: true, value: [] });
   });
 
   test("stop on an aborted signal", async () => {
@@ -289,6 +324,67 @@ describe("OllamaProvider", () => {
       supportsEmbedding: false,
       supportsStreaming: true,
     });
+  });
+
+  test("embeds through /api/embed and validates the answer", async () => {
+    const calls: string[] = [];
+    let sent: Record<string, unknown> = {};
+    const fetchStub = (async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return jsonResponse({
+        embeddings: [
+          [0.1, 0.2],
+          [0.3, 0.4],
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const provider = new OllamaProvider({ fetch: fetchStub });
+    const result = await provider.embed({ model: "nomic-embed-text", input: ["one", "two"] });
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ],
+    });
+    expect(calls).toEqual(["POST http://127.0.0.1:11434/api/embed"]);
+    expect(sent).toEqual({ model: "nomic-embed-text", input: ["one", "two"] });
+
+    // Empty input makes no request.
+    expect(await provider.embed({ model: "nomic-embed-text", input: [] })).toEqual({
+      ok: true,
+      value: [],
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("embed maps a missing model and a bad answer to provider errors", async () => {
+    const missing = new OllamaProvider({
+      fetch: (async () =>
+        jsonResponse({ error: "model not found" }, 404)) as unknown as typeof fetch,
+    });
+    const notFound = await missing.embed({ model: "missing", input: ["x"] });
+    expect(notFound.ok).toBe(false);
+    if (!notFound.ok) {
+      expect(notFound.error.code).toBe("model_not_found");
+      expect(notFound.error.recovery).toContain("Pull the model");
+    }
+
+    const short = new OllamaProvider({
+      fetch: (async () => jsonResponse({ embeddings: [[0.1, 0.2]] })) as unknown as typeof fetch,
+    });
+    const bad = await short.embed({ model: "m", input: ["a", "b"] });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error.code).toBe("bad_response");
+
+    const mixed = new OllamaProvider({
+      fetch: (async () =>
+        jsonResponse({ embeddings: [[0.1, 0.2], [0.3]] })) as unknown as typeof fetch,
+    });
+    const uneven = await mixed.embed({ model: "m", input: ["a", "b"] });
+    expect(uneven.ok).toBe(false);
+    if (!uneven.ok) expect(uneven.error.code).toBe("bad_response");
   });
 
   test("health returns the server version", async () => {

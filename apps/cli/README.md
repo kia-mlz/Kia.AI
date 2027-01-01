@@ -36,7 +36,8 @@ ollama pull llama3.2:3b
 | `git commit -m <msg>`                   | Commit the changed files (never pushes)                                            |
 | `sessions`                              | List saved conversations                                                           |
 | `memory`                                | List saved memories (`--category` filters the list)                                |
-| `memory search <text>`                  | Search memories by keyword                                                         |
+| `memory search <text>`                  | Search memories by keyword (add `--semantic` for meaning)                          |
+| `memory index`                          | Build local embeddings for saved memories (optional)                               |
 | `memory add <text>`                     | Add a memory by hand (`--category`, default `user`)                                |
 | `memory delete <id>`                    | Delete one memory                                                                  |
 | `memory mode [off\|ask\|auto]`          | Show or set automatic memory extraction                                            |
@@ -48,14 +49,16 @@ ollama pull llama3.2:3b
 
 ## Options and environment
 
-| Item          | Default                                            |
-| ------------- | -------------------------------------------------- |
-| `--model`     | setting `model`, `KIA_MODEL`, else `llama3.2:3b`   |
-| `--mode`      | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`) |
-| `--workspace` | current folder                                     |
-| `--session`   | new session                                        |
-| `KIA_HOME`    | `~/.kia`                                           |
-| `OLLAMA_HOST` | `http://127.0.0.1:11434`                           |
+| Item            | Default                                                    |
+| --------------- | ---------------------------------------------------------- |
+| `--model`       | setting `model`, `KIA_MODEL`, else `llama3.2:3b`           |
+| `--semantic`    | Search memories by meaning (needs a local embedding model) |
+| `--embed-model` | setting `memory.embeddingModel`, else `nomic-embed-text`   |
+| `--mode`        | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)         |
+| `--workspace`   | current folder                                             |
+| `--session`     | new session                                                |
+| `KIA_HOME`      | `~/.kia`                                                   |
+| `OLLAMA_HOST`   | `http://127.0.0.1:11434`                                   |
 
 ## Chat commands
 
@@ -83,6 +86,11 @@ ollama pull llama3.2:3b
   token is never suggested or saved.
 - `kia memory extract` scans a saved session and asks before saving. Without a
   terminal it needs `--yes`.
+- `kia memory search <text> --semantic` searches by meaning with a local
+  embedding model on Ollama. It builds missing vectors first. Install the model
+  yourself, for example `ollama pull nomic-embed-text`; Kia.AI never downloads
+  it. If the model server is down or the model is missing, the command prints
+  the reason and says that keyword search still works.
 
 ## Safety
 

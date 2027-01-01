@@ -78,6 +78,23 @@ export interface ProviderHealth {
   version?: string;
 }
 
+export interface EmbedRequest {
+  /** Embedding model name on the local server. */
+  model: string;
+  /** Texts to embed. Order matches the returned vectors. */
+  input: string[];
+  signal?: AbortSignal;
+}
+
+/**
+ * Optional capability for providers that can make local embeddings. Embedding
+ * is a separate interface so a chat provider does not need it.
+ */
+export interface EmbeddingProvider {
+  readonly id: string;
+  embed(request: EmbedRequest): Promise<Result<number[][], ProviderError>>;
+}
+
 /**
  * The one interface every model backend implements. The agent runtime depends
  * only on this shape, never on a specific server.

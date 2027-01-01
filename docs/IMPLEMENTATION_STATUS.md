@@ -6,14 +6,14 @@ Updated: 2027-01-01
 | ------------------------------------------------------------------------------------------- | -------------------- | ----------- | -------------------------------------------------------------- |
 | Monorepo, strict TS, Biome, Bun tests, CI workflow                                          | root                 | Implemented | `bun run typecheck`, `lint`, `test`, `build` pass              |
 | Paths and `Result` helpers                                                                  | `@kia/shared`        | Implemented | 9 tests                                                        |
-| `ModelProvider`, `FakeProvider`, Ollama adapter                                             | `@kia/providers`     | Implemented | 14 tests; real Ollama not tested here                          |
+| `ModelProvider`, `FakeProvider`, Ollama adapter, `EmbeddingProvider`                        | `@kia/providers`     | Implemented | 17 tests; real Ollama not tested here                          |
 | Agent loop, states, limits, cancellation, retries                                           | `@kia/agent-runtime` | Implemented | 20 tests                                                       |
 | Permission modes, workspace boundary, command policy, audit logs                            | `@kia/permissions`   | Implemented | 18 tests                                                       |
 | File, search, shell, git, project tools + registry                                          | `@kia/tools`         | Implemented | 32 tests                                                       |
-| SQLite storage, sessions, migrations, audit sink, backup/restore                            | `@kia/storage`       | Implemented | 19 tests                                                       |
+| SQLite storage, sessions, migrations (v2), memory embeddings, audit sink, backup/restore    | `@kia/storage`       | Implemented | 20 tests                                                       |
 | Persistent memory records (keyword search, sources, expiry, duplicates)                     | `@kia/storage`       | Implemented | included in storage tests                                      |
 | Automatic memory extraction from conversations (rules, secret filter, consent modes)        | `@kia/memory`        | Implemented | 12 tests; chat prompt with a real model not tested             |
-| Semantic recall                                                                             | —                    | Not started | —                                                              |
+| Semantic memory search (optional local embeddings)                                          | `@kia/memory`        | Implemented | 9 tests; real embedding model not tested here                  |
 | CLI app (`chat`, `ask`, `models`, `sessions`, `memory`, `backup`, `restore`, `doctor`)      | `apps/cli`           | Implemented | 12 tests; real Ollama not tested here                          |
 | Desktop app (Tauri + React), KiaDot design system                                           | `apps/desktop`       | Not started | Needs Rust and Brand Book source assets                        |
 | Model Manager (fit report, consent pull, removal)                                           | `@kia/models`        | Implemented | 16 tests; real Ollama download not tested here                 |

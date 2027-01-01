@@ -8,6 +8,7 @@ import {
   CheckpointStore,
   KiaDatabase,
   LATEST_SCHEMA_VERSION,
+  MemoryEmbeddingStore,
   MemoryStore,
   MigrationError,
   ProjectStore,
@@ -36,7 +37,7 @@ describe("database and migrations", () => {
       const database = KiaDatabase.open({ path: join(dir, "nested", "kia.sqlite") });
       expect(database.schemaVersion).toBe(0);
       const result = database.migrate();
-      expect(result.applied).toEqual([1]);
+      expect(result.applied).toEqual([1, 2]);
       expect(result.version).toBe(LATEST_SCHEMA_VERSION);
       expect(database.schemaVersion).toBe(LATEST_SCHEMA_VERSION);
       expect(database.integrityCheck()).toBe("ok");
@@ -333,6 +334,49 @@ describe("memory", () => {
     expect(memory.sources(created.memory.id)).toEqual(["chat:1", "user-edit"]);
     expect(memory.update("missing", { content: "x" })).toBeUndefined();
     expect(() => memory.create({ category: "user", content: "   " })).toThrow("empty");
+    database.close();
+  });
+
+  test("embeddings store vectors, follow memory updates and deletion", () => {
+    const database = KiaDatabase.open({ path: ":memory:" });
+    database.migrate();
+    const memory = new MemoryStore(database);
+    const embeddings = new MemoryEmbeddingStore(database);
+    const project = new ProjectStore(database).create({ name: "P", path: "/tmp/p" });
+    if (!project.ok) throw new Error("project");
+    const created = memory.create({
+      category: "user",
+      content: "Prefers Persian answers",
+      projectId: project.value.id,
+    });
+    const id = created.memory.id;
+    expect(embeddings.get(id)).toBeUndefined();
+    embeddings.set(id, "nomic-embed-text", [0.5, -0.25, 1]);
+    const stored = embeddings.get(id);
+    expect(stored?.model).toBe("nomic-embed-text");
+    expect(stored?.dimensions).toBe(3);
+    expect(stored?.vector.length).toBe(3);
+    expect(stored?.vector[0]).toBeCloseTo(0.5, 5);
+    expect(stored?.vector[1]).toBeCloseTo(-0.25, 5);
+    expect(embeddings.count()).toBe(1);
+    // A new model or vector replaces the old one (still one row).
+    embeddings.set(id, "other-model", [1, 0]);
+    expect(embeddings.get(id)?.model).toBe("other-model");
+    expect(embeddings.get(id)?.dimensions).toBe(2);
+    expect(embeddings.count()).toBe(1);
+    expect(() => embeddings.set(id, "m", [])).toThrow("empty");
+    expect(() => embeddings.set(id, " ", [1])).toThrow("model");
+    expect(() => embeddings.set(id, "m", [Number.NaN])).toThrow("finite");
+
+    // Changing the memory text drops the stale vector.
+    memory.update(id, { content: "Prefers English answers" });
+    expect(embeddings.get(id)).toBeUndefined();
+
+    embeddings.set(id, "m", [0.1, 0.2]);
+    // Deleting the memory removes its vector (foreign key cascade).
+    expect(memory.delete(id)).toBe(true);
+    expect(embeddings.get(id)).toBeUndefined();
+    expect(embeddings.count()).toBe(0);
     database.close();
   });
 

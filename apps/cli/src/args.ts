@@ -30,6 +30,10 @@ export interface ParsedArgs {
   yes?: boolean;
   /** Run detected tests now (`kia tests --run`). */
   run?: boolean;
+  /** Search memories by meaning (`kia memory search --semantic`). */
+  semantic?: boolean;
+  /** Embedding model name for semantic memory search (`--embed-model`). */
+  embedModel?: string;
   /** Commit message for `kia git commit`. */
   message?: string;
   /** Test timeout in milliseconds. */
@@ -80,6 +84,10 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     }
     if (flag === "run") {
       parsed.run = true;
+      continue;
+    }
+    if (flag === "semantic") {
+      parsed.semantic = true;
       continue;
     }
     const value = inline ?? args.shift();
@@ -136,6 +144,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         }
         parsed.category = value as MemoryCategory;
         break;
+      case "embed-model":
+        if (!value || value.trim().length === 0) {
+          return { ...parsed, error: "--embed-model needs a value." };
+        }
+        parsed.embedModel = value.trim();
+        break;
       case "help":
         parsed.command = "help";
         break;
@@ -165,7 +179,8 @@ Usage:
   kia models remove <name>      Remove a local model (asks first, or use --yes)
   kia sessions                  List saved conversations
   kia memory [list]             List saved memories
-  kia memory search <text>      Search memories by keyword
+  kia memory search <text>      Search memories by keyword (add --semantic for meaning)
+  kia memory index              Build local embeddings for saved memories (optional)
   kia memory add <text>         Add a memory you write yourself
   kia memory delete <id>        Delete one memory
   kia memory mode [off|ask|auto]
@@ -192,6 +207,9 @@ Options:
   -m, --message <text> Commit message (kia git commit)
   --category <name>    Memory category: working | conversation | user | project |
                        knowledge | execution | skill (default: user)
+  --semantic           Search memories by meaning with a local embedding model
+  --embed-model <name> Embedding model for semantic memory search
+                       (default: setting "memory.embeddingModel", else nomic-embed-text)
 
 Chat commands:
   /exit                Leave the chat

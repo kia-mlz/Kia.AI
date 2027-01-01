@@ -18,10 +18,11 @@ Updated: 2027-01-01
 - [x] Coding tests and docs (`docs/phases/PHASE-7.md`)
 - [x] Local mirror on macOS: `scripts/mirror.sh`, `bun run mirror`, LaunchAgent `com.kiadot.kia-mirror` every 300 s
 - [x] Memory extraction from conversations with user controls: `@kia/memory`, `off`/`ask`/`auto` modes, secret filter, deduplication, CLI `kia memory`
+- [x] Semantic memory search with optional local embeddings: schema v2, `MemoryEmbeddingStore`, `EmbeddingProvider`, `kia memory index`, `kia memory search --semantic`
 
 ## Next
 
-- [ ] Semantic memory search with a local embedding model
+- [ ] Model load/unload control and real usage measurement
 - [ ] Phase 5: KiaDot design tokens and desktop app (blocked on Brand Book assets and Rust)
 
 ## Blocked

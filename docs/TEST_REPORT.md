@@ -3,13 +3,13 @@
 Date: 2027-01-01. Environment: macOS (Apple Silicon), Bun 1.5.0. Earlier
 Phases 2–6 were verified on Linux (cloud VM), Bun 1.3.14.
 
-## Commands and results (memory extraction)
+## Commands and results (semantic memory)
 
 | Check                      | Command             | Result                                                                                                           |
 | -------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Typecheck                  | `bun run typecheck` | Passed                                                                                                           |
 | Lint and format            | `bun run lint`      | Passed                                                                                                           |
-| Unit and integration tests | `bun test`          | 174 passed, 0 failed, 11 files                                                                                   |
+| Unit and integration tests | `bun test`          | 187 passed, 0 failed, 12 files                                                                                   |
 | Build                      | `bun run build`     | Passed: 10 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, cli) |
 
 Test files:
@@ -17,15 +17,16 @@ Test files:
 | File                                            | Tests |
 | ----------------------------------------------- | ----- |
 | `packages/shared/test/paths.test.ts`            | 9     |
-| `packages/providers/test/providers.test.ts`     | 14    |
-| `packages/agent-runtime/test/runtime.test.ts`   | 20    |
-| `packages/permissions/test/permissions.test.ts` | 18    |
-| `packages/tools/test/tools.test.ts`             | 32    |
-| `packages/storage/test/storage.test.ts`         | 19    |
+| `packages/providers/test/providers.test.ts`     | 17    |
+| `packages/agent-runtime/test/runtime.test.ts`   | 17    |
+| `packages/permissions/test/permissions.test.ts` | 17    |
+| `packages/tools/test/tools.test.ts`             | 27    |
+| `packages/storage/test/storage.test.ts`         | 20    |
 | `packages/models/test/models.test.ts`           | 16    |
 | `packages/coding/test/diff-changes.test.ts`     | 14    |
 | `packages/coding/test/tests-git.test.ts`        | 17    |
 | `packages/memory/test/memory.test.ts`           | 12    |
+| `packages/memory/test/semantic.test.ts`         | 9     |
 | `apps/cli/test/runner.test.ts`                  | 12    |
 
 ## Manual CLI checks (temp `KIA_HOME`)
@@ -50,6 +51,10 @@ Test files:
 | `kia memory extract` (no TTY)          | Asked for `--yes`, exit 2, nothing saved                            |
 | `kia memory extract --yes`             | Saved 2 candidates; second run found none                           |
 | `kia memory delete <id>`               | Deleted; missing id exit 1                                          |
+| `kia memory search persian`            | Keyword search still finds the saved memory                         |
+| `kia memory search persian --semantic` | Provider error, `ollama serve` hint, keyword note, exit 1           |
+| `kia memory index`                     | Same error path, exit 1 (Ollama not installed)                      |
+| `kia memory index --embed-model name`  | Same error path, exit 1                                             |
 
 ## Not tested (blocked or out of scope)
 
@@ -60,5 +65,5 @@ Test files:
 | Tauri desktop build                           | Blocked    | Rust not installed and no desktop app exists   |
 | Brand Book visual match                       | Blocked    | Brand Book and logo assets were not delivered  |
 | GitHub Actions CI                             | Not tested | Pushed from a worktree; no run result read yet |
-| Semantic memory                               | Not tested | Not implemented yet                            |
+| Semantic ranking with a real embedding model  | Not tested | Ollama is not installed in this environment    |
 | Real model download or removal                | Not tested | Needs an Ollama server (not installed here)    |

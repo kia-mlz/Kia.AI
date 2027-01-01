@@ -3,6 +3,8 @@ import { ProviderError, toProviderError } from "./errors.ts";
 import {
   type ChatMessage,
   type ChatRequest,
+  type EmbeddingProvider,
+  type EmbedRequest,
   estimateTokens,
   type ModelInfo,
   type ModelProvider,
@@ -62,7 +64,7 @@ const DEFAULT_TIMEOUT_MS = 120_000;
  * (`/api/version`, `/api/tags`, `/api/show`, `/api/chat`) and normalizes every
  * failure into a ProviderError.
  */
-export class OllamaProvider implements ModelProvider {
+export class OllamaProvider implements ModelProvider, EmbeddingProvider {
   readonly id = "ollama";
   readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -183,6 +185,53 @@ export class OllamaProvider implements ModelProvider {
       models.push(await this.describeModel(raw, id, signal));
     }
     return ok(models);
+  }
+
+  /**
+   * Local embeddings through Ollama's `/api/embed`. The model must be installed
+   * (for example `nomic-embed-text`). Nothing is downloaded here.
+   */
+  async embed(request: EmbedRequest): Promise<Result<number[][], ProviderError>> {
+    if (request.input.length === 0) return ok([]);
+    const result = await this.postJson<{ embeddings?: unknown }>(
+      "/api/embed",
+      { model: request.model, input: request.input },
+      request.signal,
+    );
+    if (!result.ok) return result;
+    const raw = result.value.embeddings;
+    if (!Array.isArray(raw) || raw.length !== request.input.length) {
+      return err(
+        new ProviderError({
+          code: "bad_response",
+          message: "The model server returned an unexpected embedding result.",
+          detail: `expected ${request.input.length} vectors`,
+        }),
+      );
+    }
+    const vectors: number[][] = [];
+    let dimensions = 0;
+    for (const item of raw) {
+      if (!Array.isArray(item) || item.some((v) => typeof v !== "number" || !Number.isFinite(v))) {
+        return err(
+          new ProviderError({
+            code: "bad_response",
+            message: "The model server returned an embedding that is not a number list.",
+          }),
+        );
+      }
+      if (dimensions === 0) dimensions = item.length;
+      if (item.length === 0 || item.length !== dimensions) {
+        return err(
+          new ProviderError({
+            code: "bad_response",
+            message: "The model server returned embeddings with different sizes.",
+          }),
+        );
+      }
+      vectors.push(item as number[]);
+    }
+    return ok(vectors);
   }
 
   async health(signal?: AbortSignal): Promise<Result<ProviderHealth, ProviderError>> {

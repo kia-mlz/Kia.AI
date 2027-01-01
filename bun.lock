@@ -51,6 +51,8 @@
       "name": "@kia/memory",
       "version": "0.1.0",
       "dependencies": {
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
         "@kia/storage": "workspace:*",
       },
     },

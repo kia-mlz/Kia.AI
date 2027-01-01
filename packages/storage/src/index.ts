@@ -11,6 +11,10 @@ export {
   type RestoreResult,
   restoreDatabase,
 } from "./database.ts";
+export {
+  type MemoryEmbeddingRecord,
+  MemoryEmbeddingStore,
+} from "./embeddings.ts";
 export { type AppEventRecord, AppEventStore } from "./events.ts";
 export {
   type CreateMemoryInput,

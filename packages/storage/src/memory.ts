@@ -196,6 +196,11 @@ export class MemoryStore {
           )
           .run(randomUUID(), id, input.source.trim(), now);
       }
+      // The text changed, so any stored embedding is stale. It will be
+      // rebuilt by the next memory indexing run.
+      if (content !== current.content) {
+        this.database.db.query("DELETE FROM memory_embeddings WHERE memory_id = ?").run(id);
+      }
     });
     run();
     return this.get(id);

@@ -83,6 +83,20 @@ describe("parseArgs", () => {
     expect(parseArgs(["memory", "list", "--category", "nope"]).error).toContain(
       "--category must be one of",
     );
+    const semantic = parseArgs([
+      "memory",
+      "search",
+      "persian",
+      "--semantic",
+      "--embed-model",
+      "nomic-embed-text",
+    ]);
+    expect(semantic.semantic).toBe(true);
+    expect(semantic.embedModel).toBe("nomic-embed-text");
+    expect(parseArgs(["memory", "search", "x"]).semantic).toBeUndefined();
+    expect(parseArgs(["memory", "index", "--embed-model"]).error).toContain(
+      "--embed-model needs a value",
+    );
   });
 
   test("reports unknown commands, unknown options, and bad values", () => {

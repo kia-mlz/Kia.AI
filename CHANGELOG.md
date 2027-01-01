@@ -9,6 +9,17 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/providers`: `EmbeddingProvider` and `EmbedRequest` interfaces;
+  `OllamaProvider.embed` through `/api/embed`; `FakeProvider.embed` with
+  scripted answers or a deterministic hashed vector.
+- `@kia/storage`: schema v2 `memory_embeddings` table and
+  `MemoryEmbeddingStore`; a changed memory text drops its old vector.
+- `@kia/memory`: `cosineSimilarity`, `indexMemories`, `semanticSearch`, and
+  the `memory.embeddingModel` setting (default `nomic-embed-text`).
+- CLI: `kia memory index [--embed-model]` and
+  `kia memory search <text> --semantic [--embed-model]`. Keyword search is
+  unchanged. No model is downloaded automatically.
+- Phase report `docs/phases/SEMANTIC-MEMORY.md`.
 - `@kia/memory`: deterministic memory extraction from user messages (English
   and Persian rules), a secret filter, deduplication, and `off`/`ask`/`auto`
   extraction modes. `MemoryStore.has()` checks for an existing memory.

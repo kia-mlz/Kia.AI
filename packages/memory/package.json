@@ -8,6 +8,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
     "@kia/storage": "workspace:*"
   },
   "scripts": {
