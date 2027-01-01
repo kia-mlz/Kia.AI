@@ -122,8 +122,11 @@ databases, model weights, datasets, or `.env` files.
 - `e550c32110219477c2e9c05165b04d5e6d20b1bd` — pushed and verified. CI:
   `check` failed in `bun run lint` (Markdown table format in this file);
   `audit` passed. Fixed in the next commit (this list format).
-- Next commit (this file) — docs only; see the CI result for the `origin/main`
-  head commit.
+- `c4c4c50999a3a35d56aef86ce92f07f303aef257` — pushed and verified. CI:
+  `check` success, `deploy` success, `audit` success. Email verification and
+  password reset (schema v7, gateway routes, `DevMailer`). Local
+  `bun run check` passed (267 tests); real HTTP smoke of verify and reset on
+  the dev gateway passed.
 
 ## GitHub Pages and Deployments
 
