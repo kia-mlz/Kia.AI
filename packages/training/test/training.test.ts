@@ -129,6 +129,10 @@ function makeFakeSpawn(
   };
 }
 
+// The MLX trainer supports only macOS on Apple Silicon. Tests inject a
+// matching platform so they run on every CI operating system.
+const MLX_PLATFORM = { platform: "darwin", arch: "arm64" };
+
 describe("Trainer", () => {
   test("prepare turns an export file into MLX train/valid files", () => {
     const home = makeHome();
@@ -230,6 +234,7 @@ describe("Trainer", () => {
       writeFileSync(fakePython, "#!/bin/sh\n");
       const trainer = new Trainer({
         home,
+        platform: MLX_PLATFORM,
         pythonPath: fakePython,
         uvPath: "uv",
         gitPath: "git",
@@ -268,7 +273,7 @@ describe("Trainer", () => {
         }
         return { code: 0 };
       });
-      const trainer = new Trainer({ home, pythonPath: fakePython, spawn });
+      const trainer = new Trainer({ home, platform: MLX_PLATFORM, pythonPath: fakePython, spawn });
       const lines: string[] = [];
       const result = await trainer.start({
         exportFile,
@@ -298,6 +303,7 @@ describe("Trainer", () => {
       writeFileSync(exportFile, JSON.stringify({ text: "Some knowledge." }));
       const trainer = new Trainer({
         home,
+        platform: MLX_PLATFORM,
         pythonPath: join(home, "missing-python"),
         spawn: makeFakeSpawn([], () => ({ code: 0 })),
       });
@@ -342,7 +348,7 @@ describe("Trainer", () => {
         }
         return { code: 0 };
       });
-      const trainer = new Trainer({ home, pythonPath: fakePython, spawn });
+      const trainer = new Trainer({ home, platform: MLX_PLATFORM, pythonPath: fakePython, spawn });
       const trained = await trainer.start({ exportFile, name: "fuse-demo", iters: 1 });
       expect(trained.ok).toBe(true);
       if (!trained.runId) return;
@@ -387,7 +393,7 @@ describe("Trainer", () => {
         }
         return { code: 0 };
       });
-      const trainer = new Trainer({ home, pythonPath: fakePython, spawn });
+      const trainer = new Trainer({ home, platform: MLX_PLATFORM, pythonPath: fakePython, spawn });
       const trained = await trainer.start({ exportFile, name: "no-tools", iters: 1 });
       expect(trained.ok).toBe(true);
       if (!trained.runId) return;
