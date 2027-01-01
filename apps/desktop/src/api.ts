@@ -63,6 +63,70 @@ export interface ChatResponse {
   tools?: ToolActivity[];
 }
 
+export type KnowledgeSourceKind = "project" | "github" | "web" | "note";
+
+export interface LearnSource {
+  id: string;
+  kind: KnowledgeSourceKind;
+  target: string;
+  title: string;
+  enabled: boolean;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  chunks: number;
+}
+
+export interface LearnRun {
+  at: string;
+  sources: number;
+  synced: number;
+  failed: number;
+  added: number;
+  removed: number;
+  embedded: number;
+  errors: string[];
+}
+
+export interface LearnState {
+  sources: LearnSource[];
+  settings: { auto: boolean; intervalMinutes: number; embeddingModel: string };
+  embeddingReady: boolean;
+  syncing: boolean;
+  lastRun: LearnRun | null;
+  error: string | null;
+}
+
+export interface EngineCatalogModel {
+  id: string;
+  parameterSize: string;
+  quantization: string;
+  contextWindow: number;
+  supportsTools: boolean;
+  supportsEmbedding: boolean;
+  sizeBytes: number;
+  installed: boolean;
+  installedBytes: number | null;
+}
+
+export interface EngineJob {
+  active: boolean;
+  kind: "install" | "pull" | "remove" | null;
+  target: string | null;
+  status: string;
+  completedBytes: number;
+  totalBytes: number;
+  error?: string;
+  done: boolean;
+  ok?: boolean;
+}
+
+export interface EngineState {
+  runtime: { installed: boolean; version: string | null; binaryPath: string };
+  modelsDir: string;
+  catalog: EngineCatalogModel[];
+  job: EngineJob;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
@@ -103,4 +167,55 @@ export function sendChat(input: {
   mode?: PermissionMode;
 }): Promise<ChatResponse> {
   return request("/api/chat", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function getLearn(): Promise<LearnState> {
+  return request<LearnState>("/api/learn");
+}
+
+export function addLearnSource(input: {
+  kind: KnowledgeSourceKind;
+  target: string;
+}): Promise<{ ok: boolean; duplicate: boolean; source: LearnSource }> {
+  return request("/api/learn/sources", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function removeLearnSource(id: string): Promise<{ ok: boolean }> {
+  return request("/api/learn/remove", { method: "POST", body: JSON.stringify({ id }) });
+}
+
+export function syncLearn(
+  id?: string,
+): Promise<{ ok: boolean; started: boolean; syncing: boolean }> {
+  return request("/api/learn/sync", {
+    method: "POST",
+    body: JSON.stringify(id ? { id } : {}),
+  });
+}
+
+export function saveLearnSettings(input: {
+  enabled: boolean;
+  intervalMinutes: number;
+}): Promise<{ ok: boolean } & LearnState> {
+  return request("/api/learn/auto", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function getEngine(): Promise<EngineState> {
+  return request<EngineState>("/api/engine");
+}
+
+export function installEngineRuntime(): Promise<{ ok: boolean; started: boolean } & EngineState> {
+  return request("/api/engine/install", { method: "POST" });
+}
+
+export function pullEngineModel(
+  model: string,
+): Promise<{ ok: boolean; started: boolean } & EngineState> {
+  return request("/api/engine/pull", { method: "POST", body: JSON.stringify({ model }) });
+}
+
+export function removeEngineModel(
+  model: string,
+): Promise<{ ok: boolean; started: boolean } & EngineState> {
+  return request("/api/engine/remove", { method: "POST", body: JSON.stringify({ model }) });
 }

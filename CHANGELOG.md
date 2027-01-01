@@ -24,6 +24,11 @@ The project uses [Semantic Versioning](https://semver.org/).
   `kia learn add|list|remove|sync|search|index|export|auto|daemon|status`,
   `--interval` flag, `KIA_PROVIDER` env; `kia models`, `kia doctor`, chat/ask
   knowledge recall, and the desktop API server use the native engine.
+- Desktop UI «منابع و مدل‌ها» screen: add, sync, and remove learning sources
+  (project, GitHub, web, note), show chunks, last sync, and errors, toggle the
+  automatic loop and interval, and install the llama.cpp runtime plus pull or
+  remove GGUF models with live progress. New desktop API endpoints
+  `/api/learn/*` and `/api/engine/*`.
 - Phase reports `docs/phases/NATIVE-ENGINE.md` and
   `docs/phases/CONTINUOUS-LEARNING.md`.
 - `apps/desktop` (`@kia/desktop`): KiaDot design tokens sampled from the Brand

@@ -8,14 +8,26 @@
  * The Vite dev server proxies /api to http://127.0.0.1:8787.
  */
 import { type AgentEvent, AgentRuntime, type PermissionGate } from "@kia/agent-runtime";
-import { DEFAULT_ENGINE_MODEL, NativeProvider } from "@kia/engine";
+import {
+  DEFAULT_ENGINE_MODEL,
+  ENGINE_MODELS,
+  EngineManager,
+  type EngineProgress,
+  findModelSpec,
+  LLAMA_RELEASE,
+  NativeProvider,
+  RUNTIME_SIZE_BYTES,
+} from "@kia/engine";
 import {
   buildKnowledgeContext,
   getLearnEmbeddingModel,
   getLearnIntervalMinutes,
   isLearnAutoEnabled,
+  LEARN_INTERVAL_KEY,
   LearningScheduler,
   learningCycle,
+  parseGithubTarget,
+  setLearnAuto,
 } from "@kia/learning";
 import type { PermissionMode } from "@kia/permissions";
 import { type ModelProvider, OllamaProvider } from "@kia/providers";
@@ -23,6 +35,7 @@ import { kiaHome } from "@kia/shared";
 import {
   AppEventStore,
   KiaDatabase,
+  KnowledgeStore,
   SessionStore,
   SettingsStore,
   SqliteAuditLog,
@@ -203,6 +216,201 @@ const provider =
     ? new OllamaProvider({ baseUrl: ollamaUrl() })
     : new NativeProvider({ home: kiaHome() });
 const workspace = resolveWorkspace();
+const knowledge = new KnowledgeStore(database);
+const engineManager =
+  provider instanceof NativeProvider ? provider.manager : new EngineManager({ home: kiaHome() });
+const githubToken = process.env.GITHUB_TOKEN?.trim() || undefined;
+
+interface EngineJobState {
+  active: boolean;
+  kind: "install" | "pull" | "remove" | null;
+  target: string | null;
+  status: string;
+  completedBytes: number;
+  totalBytes: number;
+  error?: string;
+  done: boolean;
+  ok?: boolean;
+}
+
+const engineJob: EngineJobState = {
+  active: false,
+  kind: null,
+  target: null,
+  status: "idle",
+  completedBytes: 0,
+  totalBytes: 0,
+  done: false,
+};
+
+type EngineActionResult =
+  { ok: true } | { ok: false; error: { message: string; recovery: string } };
+
+function startEngineJob(
+  kind: "install" | "pull" | "remove",
+  target: string | null,
+  totalBytes: number,
+  action: (onProgress: (progress: EngineProgress) => void) => Promise<EngineActionResult>,
+): boolean {
+  if (engineJob.active) return false;
+  engineJob.active = true;
+  engineJob.kind = kind;
+  engineJob.target = target;
+  engineJob.status = "starting";
+  engineJob.completedBytes = 0;
+  engineJob.totalBytes = totalBytes;
+  engineJob.done = false;
+  engineJob.ok = undefined;
+  delete engineJob.error;
+  void (async () => {
+    let outcome: { ok: boolean; error?: string };
+    try {
+      const result = await action((progress) => {
+        engineJob.status = progress.status;
+        if (progress.completedBytes !== undefined)
+          engineJob.completedBytes = progress.completedBytes;
+        if (progress.totalBytes !== undefined) engineJob.totalBytes = progress.totalBytes;
+      });
+      outcome = result.ok
+        ? { ok: true }
+        : { ok: false, error: `${result.error.message} ${result.error.recovery}`.trim() };
+    } catch (cause) {
+      outcome = { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
+    }
+    engineJob.active = false;
+    engineJob.done = true;
+    engineJob.ok = outcome.ok;
+    engineJob.status = outcome.ok ? "done" : "failed";
+    if (outcome.error) engineJob.error = outcome.error;
+    if (kind === "pull" && outcome.ok && target) {
+      const spec = findModelSpec(target);
+      const saved = settings.get("model");
+      if (spec && !spec.supportsEmbedding && (!saved || !findModelSpec(saved))) {
+        settings.set("model", spec.id);
+      }
+    }
+    console.log(
+      `[engine] ${kind} ${target ?? ""} ${outcome.ok ? "finished" : `failed: ${outcome.error ?? "unknown error"}`}`,
+    );
+  })();
+  return true;
+}
+
+function engineView(): Record<string, unknown> {
+  const installed = new Map(
+    engineManager.installedModels().map((item) => [item.spec.id, item.sizeBytes]),
+  );
+  return {
+    runtime: {
+      installed: engineManager.runtimeInstalled(),
+      version: engineManager.runtimeInstalled() ? `llama.cpp ${LLAMA_RELEASE}` : null,
+      binaryPath: engineManager.binaryPath(),
+    },
+    modelsDir: engineManager.paths.modelsDir,
+    catalog: ENGINE_MODELS.map((spec) => ({
+      id: spec.id,
+      parameterSize: spec.parameterSize,
+      quantization: spec.quantization,
+      contextWindow: spec.contextWindow,
+      supportsTools: spec.supportsTools,
+      supportsEmbedding: spec.supportsEmbedding,
+      sizeBytes: spec.sizeBytes,
+      installed: installed.has(spec.id),
+      installedBytes: installed.get(spec.id) ?? null,
+    })),
+    job: { ...engineJob },
+  };
+}
+
+interface LearnRunView {
+  at: string;
+  sources: number;
+  synced: number;
+  failed: number;
+  added: number;
+  removed: number;
+  embedded: number;
+  errors: string[];
+}
+
+const learnState: { syncing: boolean; lastRun: LearnRunView | null; error?: string } = {
+  syncing: false,
+  lastRun: null,
+};
+
+function learningEmbedOptions(): Record<string, unknown> {
+  const embedModel = getLearnEmbeddingModel(settings);
+  const embedder =
+    typeof (provider as Partial<NativeProvider>).embed === "function" ? provider : undefined;
+  const ready =
+    embedder !== undefined &&
+    (provider instanceof NativeProvider
+      ? provider.manager.findInstalled(embedModel) !== undefined
+      : true);
+  return {
+    embeddingModel: embedModel,
+    ...(embedder && ready ? { embedder } : {}),
+  };
+}
+
+async function runLearnCycle(sourceIds?: string[]): Promise<boolean> {
+  if (learnState.syncing) return false;
+  learnState.syncing = true;
+  delete learnState.error;
+  try {
+    const summary = await learningCycle(database, {
+      ...(sourceIds ? { sourceIds } : {}),
+      ...learningEmbedOptions(),
+      ...(githubToken ? { githubToken } : {}),
+    } as Parameters<typeof learningCycle>[1]);
+    learnState.lastRun = {
+      at: new Date().toISOString(),
+      sources: summary.sources,
+      synced: summary.synced,
+      failed: summary.failed,
+      added: summary.added,
+      removed: summary.removed,
+      embedded: summary.embedded,
+      errors: summary.errors,
+    };
+    console.log(
+      `[learn] synced ${summary.synced}/${summary.sources} source(s), +${summary.added} chunk(s), ${summary.embedded} embedded`,
+    );
+    return true;
+  } catch (cause) {
+    learnState.error = cause instanceof Error ? cause.message : String(cause);
+    return false;
+  } finally {
+    learnState.syncing = false;
+  }
+}
+
+function learnView(): Record<string, unknown> {
+  const sources = knowledge.listSources().map((source) => ({
+    id: source.id,
+    kind: source.kind,
+    target: source.target,
+    title: source.title,
+    enabled: source.enabled,
+    lastSyncedAt: source.lastSyncedAt,
+    lastError: source.lastError,
+    chunks: knowledge.listChunks(source.id, 10000).length,
+  }));
+  const embedModel = getLearnEmbeddingModel(settings);
+  const ready = learningEmbedOptions().embedder !== undefined;
+  return {
+    sources,
+    settings: {
+      auto: isLearnAutoEnabled(settings),
+      intervalMinutes: getLearnIntervalMinutes(settings),
+      embeddingModel: embedModel,
+    },
+    embeddingReady: ready,
+    syncing: learnState.syncing,
+    lastRun: learnState.lastRun,
+    error: learnState.error ?? null,
+  };
+}
 
 function currentModel(): string {
   return settings.get("model") ?? process.env.KIA_MODEL ?? DEFAULT_MODEL;
@@ -251,12 +459,14 @@ const server = Bun.serve({
         }
         return json({
           ok: true,
-          models: list.value.map((model) => ({
-            id: model.id,
-            contextWindow: model.contextWindow ?? null,
-            supportsTools: model.supportsTools,
-            supportsVision: model.supportsVision,
-          })),
+          models: list.value
+            .filter((model) => !model.supportsEmbedding)
+            .map((model) => ({
+              id: model.id,
+              contextWindow: model.contextWindow ?? null,
+              supportsTools: model.supportsTools,
+              supportsVision: model.supportsVision,
+            })),
         });
       }
       if (request.method === "GET" && path === "/api/sessions") {
@@ -314,6 +524,112 @@ const server = Bun.serve({
         });
         return json(result, result.ok ? 200 : 200);
       }
+      if (request.method === "GET" && path === "/api/engine") {
+        return json(engineView());
+      }
+      if (request.method === "POST" && path === "/api/engine/install") {
+        if (engineManager.runtimeInstalled()) {
+          return json({ ok: true, started: false, ...engineView() });
+        }
+        const started = startEngineJob("install", "runtime", RUNTIME_SIZE_BYTES, (onProgress) =>
+          engineManager.installRuntime({ confirmed: true, onProgress }),
+        );
+        if (!started) return json({ error: "یک عملیات نصب یا حذف دیگر در جریان است." }, 409);
+        return json({ ok: true, started: true, ...engineView() });
+      }
+      if (request.method === "POST" && path === "/api/engine/pull") {
+        const body = (await request.json()) as { model?: unknown };
+        const id = typeof body.model === "string" ? body.model.trim() : "";
+        const spec = findModelSpec(id);
+        if (!spec) return json({ error: "مدل ناشناخته است." }, 400);
+        if (engineManager.findInstalled(spec.id)) {
+          return json({ ok: true, started: false, ...engineView() });
+        }
+        const started = startEngineJob("pull", spec.id, spec.sizeBytes, (onProgress) =>
+          engineManager.pullModel(spec.id, { confirmed: true, onProgress }),
+        );
+        if (!started) return json({ error: "یک عملیات نصب یا حذف دیگر در جریان است." }, 409);
+        return json({ ok: true, started: true, ...engineView() });
+      }
+      if (request.method === "POST" && path === "/api/engine/remove") {
+        const body = (await request.json()) as { model?: unknown };
+        const id = typeof body.model === "string" ? body.model.trim() : "";
+        const spec = findModelSpec(id);
+        if (!spec) return json({ error: "مدل ناشناخته است." }, 400);
+        if (!engineManager.findInstalled(spec.id)) {
+          return json({ error: "این مدل نصب نیست." }, 400);
+        }
+        const started = startEngineJob("remove", spec.id, 0, () =>
+          engineManager.removeModel(spec.id, { confirmed: true }),
+        );
+        if (!started) return json({ error: "یک عملیات نصب یا حذف دیگر در جریان است." }, 409);
+        return json({ ok: true, started: true, ...engineView() });
+      }
+      if (request.method === "GET" && path === "/api/learn") {
+        return json(learnView());
+      }
+      if (request.method === "POST" && path === "/api/learn/sources") {
+        const body = (await request.json()) as { kind?: unknown; target?: unknown };
+        const kind = body.kind;
+        const target = typeof body.target === "string" ? body.target.trim() : "";
+        if (
+          (kind !== "project" && kind !== "github" && kind !== "web" && kind !== "note") ||
+          target.length === 0
+        ) {
+          return json({ error: "نوع منبع و هدف آن را درست وارد کن." }, 400);
+        }
+        if (kind === "github") {
+          try {
+            parseGithubTarget(target);
+          } catch (cause) {
+            return json({ error: cause instanceof Error ? cause.message : String(cause) }, 400);
+          }
+        }
+        if (kind === "web" && !/^https?:\/\//i.test(target)) {
+          return json({ error: "نشانی وب باید با http:// یا https:// شروع شود." }, 400);
+        }
+        const added = knowledge.addSource({ kind, target });
+        return json({ ok: true, duplicate: added.duplicate, source: added.source });
+      }
+      if (request.method === "POST" && path === "/api/learn/remove") {
+        const body = (await request.json()) as { id?: unknown };
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        if (id.length === 0) return json({ error: "شناسهٔ منبع لازم است." }, 400);
+        if (!knowledge.removeSource(id)) return json({ error: "منبع پیدا نشد." }, 404);
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && path === "/api/learn/sync") {
+        const body = (await request.json().catch(() => ({}))) as { id?: unknown };
+        if (learnState.syncing) return json({ ok: true, started: false, syncing: true });
+        let sourceIds: string[] | undefined;
+        if (typeof body.id === "string" && body.id.trim().length > 0) {
+          const id = body.id.trim();
+          if (!knowledge.getSource(id)) return json({ error: "منبع پیدا نشد." }, 404);
+          sourceIds = [id];
+        } else if (knowledge.listSources().every((source) => !source.enabled)) {
+          return json({ ok: true, started: false, syncing: false });
+        }
+        void runLearnCycle(sourceIds);
+        return json({ ok: true, started: true, syncing: true });
+      }
+      if (request.method === "POST" && path === "/api/learn/auto") {
+        const body = (await request.json()) as { enabled?: unknown; intervalMinutes?: unknown };
+        if (typeof body.enabled !== "boolean") {
+          return json({ error: "وضعیت یادگیری خودکار لازم است." }, 400);
+        }
+        let minutes: number | undefined;
+        if (body.intervalMinutes !== undefined) {
+          const raw = Number(body.intervalMinutes);
+          if (!Number.isFinite(raw) || raw < 1 || raw > 1440) {
+            return json({ error: "فاصله باید بین ۱ تا ۱۴۴۰ دقیقه باشد." }, 400);
+          }
+          minutes = Math.floor(raw);
+        }
+        setLearnAuto(settings, body.enabled);
+        if (minutes !== undefined) settings.set(LEARN_INTERVAL_KEY, String(minutes));
+        applyLearningScheduler();
+        return json({ ok: true, ...learnView() });
+      }
       return json({ error: "Not found." }, 404);
     } catch (cause) {
       return json({ error: cause instanceof Error ? cause.message : String(cause) }, 500);
@@ -330,31 +646,25 @@ console.log(
 
 // Continuous learning in the background when it is switched on.
 let scheduler: LearningScheduler | undefined;
-if (isLearnAutoEnabled(settings)) {
+function applyLearningScheduler(): void {
+  scheduler?.stop();
+  scheduler = undefined;
+  if (!isLearnAutoEnabled(settings)) {
+    console.log("Learning loop: off");
+    return;
+  }
   const minutes = getLearnIntervalMinutes(settings);
   scheduler = new LearningScheduler({
     intervalMs: minutes * 60_000,
     run: async () => {
-      const embedModel = getLearnEmbeddingModel(settings);
-      const embedder =
-        typeof (provider as Partial<NativeProvider>).embed === "function" ? provider : undefined;
-      const ready =
-        embedder !== undefined &&
-        (provider instanceof NativeProvider
-          ? provider.manager.findInstalled(embedModel) !== undefined
-          : true);
-      const summary = await learningCycle(database, {
-        ...(embedder && ready ? { embedder, embeddingModel: embedModel } : {}),
-      });
-      console.log(
-        `[learn] synced ${summary.synced}/${summary.sources} source(s), +${summary.added} chunk(s), ${summary.embedded} embedded`,
-      );
+      await runLearnCycle();
     },
     onError: (cause) => console.error("[learn]", cause instanceof Error ? cause.message : cause),
   });
   scheduler.start();
   console.log(`Learning loop: on, every ${minutes} minute(s)`);
 }
+applyLearningScheduler();
 
 const shutdown = async (): Promise<void> => {
   scheduler?.stop();

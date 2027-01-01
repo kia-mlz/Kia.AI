@@ -832,7 +832,224 @@ code {
   color: #7a5310;
 }
 
+/* Resources and models */
+.notice {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-mint-soft);
+  color: var(--kia-green);
+  font-size: 0.85rem;
+}
+
+.notice-error {
+  background: var(--kia-red-soft);
+  color: var(--kia-red);
+}
+
+.resource-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 980px;
+}
+
+.resource-lead {
+  margin: 0 0 12px;
+}
+
+.source-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.source-form select,
+.text-input {
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-surface);
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.text-input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.source-form select:focus,
+.text-input:focus {
+  outline: 2px solid var(--kia-indigo-soft);
+  border-color: var(--kia-indigo);
+}
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.hint-inline {
+  color: var(--kia-muted);
+  font-size: 0.82rem;
+}
+
+.hint-error {
+  color: var(--kia-red);
+}
+
+.settings-inline {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--kia-surface-alt);
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+}
+
+.auto-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 0.85rem;
+}
+
+.check-label,
+.interval-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.interval-input {
+  width: 74px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.source-list,
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.source-row,
+.model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  padding: 10px 12px;
+  background: var(--kia-surface);
+}
+
+.source-main,
+.model-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.source-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.source-target {
+  font-weight: 600;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.source-meta,
+.model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--kia-muted);
+  font-size: 0.78rem;
+}
+
+.source-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.btn-danger {
+  color: var(--kia-red);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--kia-red);
+}
+
+.model-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.job-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-surface-alt);
+}
+
+.job-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--kia-line);
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background: var(--kia-indigo);
+  transition: width 0.3s ease;
+}
+
+.banner-inline {
+  margin-top: 12px;
+  border-radius: var(--kia-radius-sm);
+  padding: 8px 12px;
+}
+
 @media (max-width: 860px) {
+  .source-row,
+  .model-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .app {
     grid-template-columns: 84px 1fr;
   }

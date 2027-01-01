@@ -36,6 +36,7 @@ gold mark is a new SVG (`src/Logo.tsx`) inspired by the brand book.
 
 - **Chat**: sessions, model, permission mode, messages, tool activity cards.
 - **Brand**: palette, logo, type, buttons, badges, cards.
+- **Resources and models**: manage learning sources (add project folder, GitHub repo, web page, or note; sync one or all; view chunks, last sync, and errors; switch the automatic learning loop on and off with an interval), and install or remove the built-in llama.cpp runtime and GGUF models with a live download progress bar.
 - **Settings**: model server status, database, workspace, defaults.
 
 ## Limits

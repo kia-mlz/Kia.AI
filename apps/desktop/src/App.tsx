@@ -18,8 +18,9 @@ import {
 } from "./api.ts";
 import { BrandView } from "./BrandView.tsx";
 import { Wordmark } from "./Logo.tsx";
+import { ResourcesView } from "./ResourcesView.tsx";
 
-type View = "chat" | "brand" | "settings";
+type View = "chat" | "brand" | "resources" | "settings";
 
 interface DisplayMessage {
   id: string;
@@ -188,6 +189,16 @@ export function App() {
     }
   }
 
+  const refreshRuntime = useCallback(async () => {
+    try {
+      const [info, list] = await Promise.all([getStatus(), getModels()]);
+      setStatus(info);
+      if (list.ok) setModels(list.models);
+    } catch {
+      // The status bar reports a lost connection.
+    }
+  }, []);
+
   async function persistSettings() {
     try {
       const saved = await saveSettings({ model, mode });
@@ -234,6 +245,14 @@ export function App() {
           </button>
           <button
             type="button"
+            className={`nav-item ${view === "resources" ? "active" : ""}`}
+            onClick={() => setView("resources")}
+          >
+            <span className="nav-icon">▤</span>
+            منابع و مدل‌ها
+          </button>
+          <button
+            type="button"
             className={`nav-item ${view === "settings" ? "active" : ""}`}
             onClick={() => setView("settings")}
           >
@@ -277,7 +296,13 @@ export function App() {
         <header className="topbar">
           <div className="topbar-title">
             <h1>
-              {view === "chat" ? activeTitle : view === "brand" ? "هویت بصری KiaDot" : "تنظیمات"}
+              {view === "chat"
+                ? activeTitle
+                : view === "brand"
+                  ? "هویت بصری KiaDot"
+                  : view === "resources"
+                    ? "منابع یادگیری و مدل‌ها"
+                    : "تنظیمات"}
             </h1>
           </div>
           <div className="topbar-controls">
@@ -528,6 +553,8 @@ export function App() {
         )}
 
         {view === "brand" && <BrandView />}
+
+        {view === "resources" && <ResourcesView onEngineChanged={() => void refreshRuntime()} />}
       </main>
     </div>
   );
