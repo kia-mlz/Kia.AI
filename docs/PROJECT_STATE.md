@@ -105,10 +105,20 @@ databases, model weights, datasets, or `.env` files.
 
 ## Delivery log (V4.1 direct-main workflow)
 
-| Date | Local commit | `origin/main` after push | CI result for that commit | Note |
-| --- | --- | --- | --- | --- |
-| 2027-01-01 | `daf5af541a18ab4764c16788616acb86f2f6b331` | `daf5af541a18ab4764c16788616acb86f2f6b331` (verified) | CI `check` failed at `bun test`; `audit` passed | First cloud-first change set: cloud provider, Ollama removal, gateway dev server, usage/auth storage, docs. Local `bun run check` passed (261 tests). Remote failure was 5 MLX trainer tests that expect macOS on Apple Silicon and fail on the Linux runner (pre-existing, from `c8d0abf`). |
-| 2027-01-01 | `2305e27767d98c2e54010909088306b01492c67c` | `2305e27767d98c2e54010909088306b01492c67c` (verified) | `check` success, `deploy` success, `audit` success | Corrective change set: MLX trainer tests inject a darwin/arm64 platform override, so they run on every OS. Local `bun test packages/training` 14 pass, lint and typecheck pass. |
+- `daf5af541a18ab4764c16788616acb86f2f6b331` — pushed and verified on
+  `origin/main` (2027-01-01). CI: `check` failed in `bun test`; `audit` passed.
+  Local `bun run check` passed (261 tests). The failure came from 5 MLX trainer
+  tests in `packages/training/test/training.test.ts` (from `c8d0abf`) that
+  expect macOS on Apple Silicon and fail on the Linux runner.
+- `2305e27767d98c2e54010909088306b01492c67c` — pushed and verified. CI:
+  `check` success, `deploy` success, `audit` success. Fix: MLX trainer tests
+  inject a darwin/arm64 platform override. Local training tests 14 pass; lint
+  and typecheck pass.
+- `e550c32110219477c2e9c05165b04d5e6d20b1bd` — pushed and verified. CI:
+  `check` failed in `bun run lint` (Markdown table format in this file);
+  `audit` passed. Fixed in the next commit (this list format).
+- Next commit (this file) — docs only; see the CI result for the `origin/main`
+  head commit.
 
 ## GitHub Pages and Deployments
 
