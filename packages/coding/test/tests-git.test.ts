@@ -243,6 +243,10 @@ describe("git workflow", () => {
 
   function initRepo(): void {
     git(["init", "-q", "-b", "main"]);
+    // Local identity: GitWorkspace runs git without the caller's commit identity
+    // variables, so commits must work without a global git config (CI).
+    git(["config", "user.name", "Test"]);
+    git(["config", "user.email", "test@example.com"]);
     writeFileSync(join(ws, "README.md"), "# Demo\n");
     git(["add", "."]);
     git(["commit", "-q", "-m", "initial"]);
