@@ -31,7 +31,7 @@ import {
   setLearnAuto,
 } from "@kia/learning";
 import type { PermissionMode } from "@kia/permissions";
-import { CloudProvider, type ModelProvider } from "@kia/providers";
+import type { ModelProvider } from "@kia/providers";
 import { kiaHome } from "@kia/shared";
 import {
   AppEventStore,
@@ -43,6 +43,7 @@ import {
   ToolCallStore,
 } from "@kia/storage";
 import { BUILTIN_TOOLS, ToolRegistry } from "@kia/tools";
+import { AccountError, CloudSession, CloudSessionProvider } from "./cloud-session.ts";
 
 const PORT = Number(process.env.KIA_DESKTOP_PORT ?? 8787);
 const HOST = "127.0.0.1";
@@ -50,28 +51,36 @@ const DEFAULT_CLOUD_API_URL = "https://api.kia.ai";
 const DEFAULT_MODEL = DEFAULT_ENGINE_MODEL;
 const MODES: readonly PermissionMode[] = ["suggest", "ask", "auto-edit", "full-auto"];
 
+interface Backend {
+  provider: ModelProvider;
+  /** Cloud account session state (cloud mode only). */
+  session?: CloudSession;
+  /** `KIA_CLOUD_API_KEY` when set; it takes priority over the sign-in session. */
+  staticKey?: string;
+}
+
 /**
  * Choose the model backend. The cloud API is used when KIA_CLOUD_API_URL is
  * set (or KIA_PROVIDER=cloud); the local engine is the development fallback.
+ * In cloud mode the user can sign in to an account; a static API key from
+ * `KIA_CLOUD_API_KEY` is used when no account is signed in.
  */
-function createProvider(settings: SettingsStore): ModelProvider {
+function createBackend(settings: SettingsStore): Backend {
   const selected = process.env.KIA_PROVIDER?.trim() || settings.get("provider")?.trim();
-  if (selected === "native") return new NativeProvider({ home: kiaHome() });
+  if (selected === "native") return { provider: new NativeProvider({ home: kiaHome() }) };
   const url = process.env.KIA_CLOUD_API_URL?.trim();
   if (selected === "cloud" || (selected !== "fake" && url)) {
-    const apiKey = process.env.KIA_CLOUD_API_KEY?.trim();
-    return new CloudProvider({
-      baseUrl: url || DEFAULT_CLOUD_API_URL,
-      ...(apiKey ? { apiKey } : {}),
-    });
+    const staticKey = process.env.KIA_CLOUD_API_KEY?.trim() || undefined;
+    const session = new CloudSession({ baseUrl: url || DEFAULT_CLOUD_API_URL });
+    return { provider: new CloudSessionProvider(session, staticKey), session, staticKey };
   }
-  return new NativeProvider({ home: kiaHome() });
+  return { provider: new NativeProvider({ home: kiaHome() }) };
 }
 
 /** Where the active backend lives, for status lines. */
 function providerLocation(provider: ModelProvider, home: string): string {
   if (provider instanceof NativeProvider) return provider.manager.paths.modelsDir;
-  if (provider instanceof CloudProvider) return provider.baseUrl;
+  if (provider instanceof CloudSessionProvider) return provider.baseUrl;
   return home;
 }
 
@@ -84,6 +93,24 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: { "content-type": "application/json; charset=utf-8" },
   });
+}
+
+const ACCOUNT_ERROR_TEXT: Record<string, string> = {
+  unauthorized: "ایمیل یا رمز عبور درست نیست یا نشست تمام شده است.",
+  rate_limited: "درخواست‌های زیاد؛ کمی بعد دوباره امتحان کن.",
+  unreachable: "به سرور ابری وصل نشدم. نشانی و اتصال را بررسی کن.",
+  invalid_refresh: "نشست تمام شده است. دوباره وارد شو.",
+};
+
+function accountError(cause: unknown): Response {
+  if (cause instanceof AccountError) {
+    const status = cause.status >= 400 && cause.status <= 599 ? cause.status : 502;
+    return json(
+      { error: ACCOUNT_ERROR_TEXT[cause.code] ?? cause.message, code: cause.code },
+      status,
+    );
+  }
+  return json({ error: cause instanceof Error ? cause.message : String(cause) }, 500);
 }
 
 function isMode(value: unknown): value is PermissionMode {
@@ -233,7 +260,10 @@ const database = KiaDatabase.open();
 database.migrate();
 const sessions = new SessionStore(database);
 const settings = new SettingsStore(database);
-const provider = createProvider(settings);
+const backend = createBackend(settings);
+const provider = backend.provider;
+const cloudSession = backend.session;
+const cloudStaticKey = backend.staticKey;
 const workspace = resolveWorkspace();
 const knowledge = new KnowledgeStore(database);
 const engineManager =
@@ -455,6 +485,7 @@ const server = Bun.serve({
           workspace,
           home: kiaHome(),
           database: { path: database.path, schemaVersion: database.schemaVersion },
+          backend: provider.id,
           model: currentModel(),
           mode: currentMode(),
           modelServer: health.ok
@@ -541,6 +572,87 @@ const server = Bun.serve({
           workspace,
         });
         return json(result, result.ok ? 200 : 200);
+      }
+      if (request.method === "GET" && path === "/api/account") {
+        if (!cloudSession) {
+          return json({
+            cloud: { configured: false, url: null },
+            signedIn: false,
+            user: null,
+            sessionId: null,
+            via: "none",
+            staticKey: false,
+          });
+        }
+        const state = cloudSession.accountState();
+        let user = state.user;
+        if (state.signedIn) {
+          const fresh = await cloudSession.me().catch(() => null);
+          if (fresh) user = fresh;
+        }
+        return json({
+          cloud: { configured: true, url: cloudSession.baseUrl },
+          signedIn: state.signedIn,
+          user,
+          sessionId: state.sessionId,
+          via: state.signedIn ? "session" : cloudStaticKey ? "api-key" : "none",
+          staticKey: cloudStaticKey !== undefined,
+        });
+      }
+      if (request.method === "POST" && path === "/api/account/login") {
+        if (!cloudSession) {
+          return json(
+            { error: "حالت ابری فعال نیست. سرور محلی را با KIA_CLOUD_API_URL اجرا کن." },
+            400,
+          );
+        }
+        const body = (await request.json()) as {
+          email?: unknown;
+          password?: unknown;
+          deviceName?: unknown;
+        };
+        const email = typeof body.email === "string" ? body.email.trim() : "";
+        const password = typeof body.password === "string" ? body.password : "";
+        if (email.length === 0 || password.length === 0) {
+          return json({ error: "ایمیل و رمز عبور لازم است." }, 400);
+        }
+        try {
+          const state = await cloudSession.signIn({
+            email,
+            password,
+            ...(typeof body.deviceName === "string" && body.deviceName.trim().length > 0
+              ? { deviceName: body.deviceName.trim() }
+              : {}),
+          });
+          return json({ ok: true, ...state });
+        } catch (cause) {
+          return accountError(cause);
+        }
+      }
+      if (request.method === "POST" && path === "/api/account/logout") {
+        if (!cloudSession) return json({ ok: true });
+        await cloudSession.signOut();
+        return json({ ok: true });
+      }
+      if (request.method === "GET" && path === "/api/account/sessions") {
+        if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
+        try {
+          return json({ sessions: await cloudSession.listSessions() });
+        } catch (cause) {
+          return accountError(cause);
+        }
+      }
+      const accountSessionMatch = path.match(/^\/api\/account\/sessions\/([^/]+)$/);
+      if (request.method === "DELETE" && accountSessionMatch?.[1]) {
+        if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
+        try {
+          const revoked = await cloudSession.revokeSession(
+            decodeURIComponent(accountSessionMatch[1]),
+          );
+          return json({ ok: true, revoked });
+        } catch (cause) {
+          return accountError(cause);
+        }
       }
       if (request.method === "GET" && path === "/api/engine") {
         return json(engineView());
@@ -659,6 +771,11 @@ console.log(`Kia.AI desktop API on http://${HOST}:${server.port}`);
 console.log(`Workspace: ${workspace}`);
 console.log(`Database: ${database.path}`);
 console.log(`Model backend: ${provider.id} (${providerLocation(provider, kiaHome())})`);
+if (cloudSession) {
+  console.log(
+    `Cloud account: sign-in available at ${cloudSession.baseUrl}${cloudStaticKey ? " (static API key set)" : ""}`,
+  );
+}
 
 // Continuous learning in the background when it is switched on.
 let scheduler: LearningScheduler | undefined;

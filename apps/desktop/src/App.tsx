@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccountCard } from "./AccountCard.tsx";
 import {
   type ChatResponse,
   getMessages,
@@ -213,6 +214,7 @@ export function App() {
 
   const activeTitle = sessions.find((session) => session.id === activeId)?.title ?? "گفتگوی تازه";
   const serverOk = status?.modelServer.ok === true;
+  const cloud = status?.backend === "cloud";
 
   return (
     <div className="app">
@@ -286,8 +288,12 @@ export function App() {
             {apiDown
               ? "سرور محلی در دسترس نیست"
               : serverOk
-                ? "موتور محلی آماده است"
-                : "موتور محلی در دسترس نیست"}
+                ? cloud
+                  ? "سرور ابری آماده است"
+                  : "موتور محلی آماده است"
+                : cloud
+                  ? "سرور ابری در دسترس نیست"
+                  : "موتور محلی در دسترس نیست"}
           </span>
         </div>
       </aside>
@@ -356,8 +362,9 @@ export function App() {
                 <div className="hero">
                   <Wordmark />
                   <p className="hero-lead">
-                    دستیار محلی تو. روی رایانه‌ی خودت کار می‌کند؛ بدون سرویس پولی و بدون ارسال داده به
-                    بیرون.
+                    {cloud
+                      ? "دستیار Kia.AI روی سرور ابری. برای گفتگو با حساب Kia.AI وارد شو یا کلید API را در تنظیمات بررسی کن."
+                      : "دستیار محلی تو. روی رایانه‌ی خودت کار می‌کند؛ بدون سرویس پولی و بدون ارسال داده به بیرون."}
                   </p>
                   <div className="chips">
                     {SUGGESTIONS.map((text) => (
@@ -548,6 +555,7 @@ export function App() {
                   {savedNote.length > 0 && <span className="hint">{savedNote}</span>}
                 </div>
               </div>
+              <AccountCard apiDown={apiDown} />
             </div>
           </section>
         )}

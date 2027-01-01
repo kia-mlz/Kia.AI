@@ -53,6 +53,7 @@ Done:
 - [x] CLI and desktop API select cloud when `KIA_CLOUD_API_URL` is set; local engine is development fallback
 - [x] Architecture docs: `CLOUD_ARCHITECTURE.md`, `ARCHITECTURE_DECISIONS.md`, `INFERENCE_AND_MODEL_SERVING.md`, `CLOUD_COST_MODEL.md`, `SECURITY_BOUNDARIES.md`, `DATA_FLOW.md`
 - [x] Email verification and password reset (schema v7): hashed single-use tokens, 24-hour verify link, 30-minute reset link, reset ends all device sessions, 3 requests per email per 15 minutes, `DevMailer` prints links in development; `/v1/auth/verify/*` and `/v1/auth/password/*`
+- [x] Desktop cloud account: Settings sign-in card, account state, device session list and revoke, sign-out; local API `/api/account*`; session token replaces the static API key; tokens in memory only (OS keychain pending)
 
 Open (need user approval or resources):
 

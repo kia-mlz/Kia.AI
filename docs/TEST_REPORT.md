@@ -8,8 +8,8 @@ Updated: 2027-01-01 (V4 cloud-first change set; adds the gateway, accounts, and 
 | ------------------- | ----------------------------------------------- |
 | `bun install`       | ok, 77 packages                                 |
 | `bun run typecheck` | pass                                            |
-| `bun run lint`      | pass, 194 files                                 |
-| `bun test`          | 267 pass, 0 fail, 1450 expect() calls, 23 files |
+| `bun run lint`      | pass, 197 files                                 |
+| `bun test`          | 271 pass, 0 fail, 1476 expect() calls, 24 files |
 | `bun run build`     | pass, packages plus Vite desktop bundle built   |
 
 Test counts changed from the previous record (250 pass, 19 files): the
@@ -18,7 +18,20 @@ those modules; `packages/providers/test/cloud.test.ts` adds 12 cloud adapter
 tests; `packages/storage/test/auth.test.ts` adds 6 AuthStore tests and
 `apps/cloud-api/test/auth.test.ts` adds 12 gateway account/session/email tests.
 The email verification and password reset change set adds 2 AuthStore tests
-and 4 gateway tests (267 pass, 1450 expect() calls, 23 files).
+and 4 gateway tests. The desktop cloud account change set adds 4 tests in
+`apps/desktop/test/cloud-session.test.ts` (271 pass, 1476 expect() calls, 24 files).
+
+## Desktop cloud account tests (`apps/desktop/test/cloud-session.test.ts`)
+
+Against the real gateway code and `FakeProvider`: wrong password gives an
+`unauthorized` error and no session; sign-in stores the account and the
+provider lists models, chats, and reports health with the session token; an
+expired access token is refreshed before the call; the device session list
+marks the current device and revoking the other device ends its access;
+sign-out clears the session and later calls fail with `unauthorized`. A real
+HTTP smoke of the desktop API against the dev gateway also passed (login,
+account, sessions, models, chat with the session token, logout). The desktop
+account card was not viewed in a browser.
 
 ## Account and session tests
 

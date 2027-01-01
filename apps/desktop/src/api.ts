@@ -3,6 +3,7 @@ export interface StatusResponse {
   workspace: string;
   home: string;
   database: { path: string; schemaVersion: number };
+  backend?: string;
   model: string;
   mode: PermissionMode;
   modelServer: { ok: boolean; url: string; version?: string; error?: string };
@@ -218,4 +219,56 @@ export function removeEngineModel(
   model: string,
 ): Promise<{ ok: boolean; started: boolean } & EngineState> {
   return request("/api/engine/remove", { method: "POST", body: JSON.stringify({ model }) });
+}
+
+export interface AccountUser {
+  id: string;
+  email: string;
+  tenantId: string;
+  emailVerified: boolean;
+}
+
+export interface AccountState {
+  cloud: { configured: boolean; url: string | null };
+  signedIn: boolean;
+  user: AccountUser | null;
+  sessionId: string | null;
+  via: "session" | "api-key" | "none";
+  staticKey: boolean;
+}
+
+export interface DeviceSession {
+  id: string;
+  deviceName: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  revokedAt: string | null;
+  current: boolean;
+}
+
+export function getAccount(): Promise<AccountState> {
+  return request<AccountState>("/api/account");
+}
+
+export function loginAccount(input: {
+  email: string;
+  password: string;
+  deviceName?: string;
+}): Promise<
+  { ok: boolean } & { signedIn: boolean; user: AccountUser | null; sessionId: string | null }
+> {
+  return request("/api/account/login", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function logoutAccount(): Promise<{ ok: boolean }> {
+  return request("/api/account/logout", { method: "POST", body: JSON.stringify({}) });
+}
+
+export function getAccountSessions(): Promise<{ sessions: DeviceSession[] }> {
+  return request("/api/account/sessions");
+}
+
+export function revokeAccountSession(id: string): Promise<{ ok: boolean; revoked: boolean }> {
+  return request(`/api/account/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

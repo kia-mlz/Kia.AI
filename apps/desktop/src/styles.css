@@ -403,6 +403,45 @@ code {
   margin-bottom: 14px;
 }
 
+.field input {
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-surface);
+  color: var(--kia-text);
+  padding: 8px 10px;
+  font-size: 0.88rem;
+  min-width: 0;
+}
+
+.session-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-surface);
+}
+
+.session-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;

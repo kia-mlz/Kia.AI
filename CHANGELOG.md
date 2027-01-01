@@ -41,6 +41,12 @@ The project uses [Semantic Versioning](https://semver.org/).
   `/v1/auth/password/forgot`, `/v1/auth/password/reset`, 3 link requests per
   email per 15 minutes, `emailVerified` in `/v1/auth/me`, and `DevMailer`
   (`src/mail.ts`) that prints links to the log in development.
+- Desktop cloud account: `apps/desktop/cloud-session.ts` (`CloudSession`,
+  `CloudSessionProvider`), local API `/api/account`, `/api/account/login`,
+  `/api/account/logout`, `/api/account/sessions`, `DELETE
+  /api/account/sessions/<id>`, `/api/status` field `backend`, and the Settings
+  card «حساب ابری Kia.AI». Tokens stay in memory and refresh automatically.
+  `/api/chat` uses the signed-in account token instead of `KIA_CLOUD_API_KEY`.
 - `@kia/providers`: `CloudProvider` and contract `v1` (`/v1/health`,
   `/v1/models`, `/v1/chat/stream` SSE, `/v1/embeddings`) with normalized errors
   `unauthorized` and `quota_exceeded`, cancellation, and request IDs.

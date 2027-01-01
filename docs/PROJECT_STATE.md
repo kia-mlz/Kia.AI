@@ -39,6 +39,12 @@ Done in this change set:
   `/v1/auth/verify/request`, `/v1/auth/verify/confirm`,
   `/v1/auth/password/forgot`, `/v1/auth/password/reset`; a reset ends every
   device session; `DevMailer` prints links in development.
+- Desktop cloud account (`apps/desktop/cloud-session.ts`): sign in, account
+  view, device session list and revoke, sign out. The local API exposes
+  `/api/account`, `/api/account/login`, `/api/account/logout`,
+  `/api/account/sessions`, `DELETE /api/account/sessions/<id>`; the Settings
+  screen has the «حساب ابری Kia.AI» card. Tokens live in server memory only
+  (no disk or keychain storage yet) and refresh automatically.
 
 Previous local-first work (kept): agent runtime, permissions, tools, coding
 workflow, SQLite storage, memory extraction, semantic search, skills/MCP/hooks/
@@ -49,8 +55,8 @@ desktop UI (React + Vite) with a local Bun API server.
 ## Verified checks (macOS arm64, Bun 1.5.0)
 
 - `bun run typecheck`: pass
-- `bun run lint`: pass (194 files)
-- `bun test`: **267 pass, 0 fail** (23 files)
+- `bun run lint`: pass (197 files)
+- `bun test`: **271 pass, 0 fail** (24 files)
 - `bun run build`: pass (packages plus Vite desktop bundle built)
 - Cloud path smoke with no server (`KIA_CLOUD_API_URL=http://127.0.0.1:9`):
   `kia doctor` prints `[fail] Cloud API: Could not reach the Kia.AI cloud API...`;
@@ -65,6 +71,13 @@ desktop UI (React + Vite) with a local Bun API server.
   refresh rotation (old access token then 401); wrong password 401.
 - Not tested: a real cloud model reply (no GPU service), cloud embeddings from
   a real model, production auth, PostgreSQL, Windows/macOS packaging.
+- Desktop account smoke over real HTTP (cloud mode, dev gateway, no API key):
+  `/api/account` shows cloud configured and signed out; wrong password gives
+  401; sign in gives 200 and `signedIn: true`; `/api/account/sessions` lists the
+  `MacBook` session; `/api/status` reports backend `cloud`; `/api/models` lists
+  `dev-echo-chat`; `/api/chat` returns the `[dev-echo]` answer through the
+  session token; logout gives 200 and `/api/account/sessions` then gives 401.
+- The desktop account card was not viewed in a browser preview.
 
 ## Known bugs and gaps
 

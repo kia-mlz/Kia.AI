@@ -16,17 +16,34 @@ bun run --cwd apps/desktop dev
 
 Environment:
 
-| Variable                | Default                           | Purpose                |
-| ----------------------- | --------------------------------- | ---------------------- |
-| `KIA_HOME`              | `~/.kia`                          | Data folder (database) |
-| `KIA_CLOUD_API_URL`     | unset                             | Cloud API base URL     |
-| `KIA_CLOUD_API_KEY`     | unset                             | Cloud API key          |
-| `KIA_PROVIDER`          | `cloud` if URL set, else `native` | Model backend          |
-| `KIA_DESKTOP_PORT`      | `8787`                            | API port               |
-| `KIA_DESKTOP_WORKSPACE` | current folder                    | Workspace for tools    |
+| Variable                | Default                           | Purpose                                        |
+| ----------------------- | --------------------------------- | ---------------------------------------------- |
+| `KIA_HOME`              | `~/.kia`                          | Data folder (database)                         |
+| `KIA_CLOUD_API_URL`     | unset                             | Cloud API base URL                             |
+| `KIA_CLOUD_API_KEY`     | unset                             | Cloud API key (used until an account signs in) |
+| `KIA_PROVIDER`          | `cloud` if URL set, else `native` | Model backend                                  |
+| `KIA_DESKTOP_PORT`      | `8787`                            | API port                                       |
+| `KIA_DESKTOP_WORKSPACE` | current folder                    | Workspace for tools                            |
 
 Build the static UI with `bun run --cwd apps/desktop build` (output in
 `apps/desktop/dist`).
+
+## Cloud account
+
+In cloud mode (`KIA_CLOUD_API_URL` set or `KIA_PROVIDER=cloud`), the Settings
+screen has a **حساب ابری Kia.AI** card:
+
+- Sign in with the account email and password (`POST /api/account/login`).
+- See the account, tenant, and email verification state (`GET /api/account`).
+- List signed-in devices and end another device session
+  (`GET /api/account/sessions`, `DELETE /api/account/sessions/<id>`).
+- Sign out (`POST /api/account/logout`).
+
+After sign-in, the local server calls the cloud API with the account access
+token instead of `KIA_CLOUD_API_KEY`. An expired access token is refreshed
+automatically. Tokens stay in the memory of the local server: they are not
+written to disk, so restarting the server signs the user out. OS keychain
+storage is not wired yet.
 
 ## Brand
 
@@ -39,7 +56,7 @@ gold mark is a new SVG (`src/Logo.tsx`) inspired by the brand book.
 - **Chat**: sessions, model, permission mode, messages, tool activity cards.
 - **Brand**: palette, logo, type, buttons, badges, cards.
 - **Resources and models**: manage learning sources (add project folder, GitHub repo, web page, or note; sync one or all; view chunks, last sync, and errors; switch the automatic learning loop on and off with an interval), and install or remove the built-in llama.cpp runtime and GGUF models with a live download progress bar.
-- **Settings**: model server status, database, workspace, defaults.
+- **Settings**: model server status, database, workspace, defaults, cloud account and device sessions.
 
 ## Limits
 
