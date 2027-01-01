@@ -13,7 +13,8 @@ The project uses [Semantic Versioning](https://semver.org/).
   (Qwen2.5 3B/1.5B/0.5B Instruct, Nomic Embed Text v1.5), `EngineManager`
   (consent-gated llama.cpp runtime and model downloads, fit and disk checks,
   remove), and `NativeProvider` (spawns `llama-server` on 127.0.0.1, streams
-  chat with tool calls, and embeds). No Ollama dependency.
+  chat with tool calls, and embeds). No Ollama dependency. File downloads fall
+  back to the system `curl` when the built-in fetch stalls on a file host.
 - `@kia/learning`: continuous knowledge loop — project folders, GitHub
   repositories, web pages and notes → chunks → embeddings → recall into chat;
   settings for automatic interval sync, `LearningScheduler`, JSONL training

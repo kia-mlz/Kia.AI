@@ -303,6 +303,7 @@ export class EngineManager {
     const partial = `${target}.part`;
     const download = await this.download(spec.url, partial, {
       signal: options.signal,
+      expectedBytes: spec.sizeBytes,
       ...(options.onProgress ? { onProgress: options.onProgress } : {}),
     });
     if (!download.ok) {
@@ -347,22 +348,43 @@ export class EngineManager {
   private async download(
     url: string,
     target: string,
-    options: { onProgress?: (progress: EngineProgress) => void; signal?: AbortSignal },
+    options: {
+      onProgress?: (progress: EngineProgress) => void;
+      signal?: AbortSignal;
+      expectedBytes?: number;
+    },
   ): Promise<{ ok: true; contentLength?: number } | { ok: false; error: EngineError }> {
     let response: Response;
+    const controller = new AbortController();
+    const onCallerAbort = (): void => controller.abort();
+    options.signal?.addEventListener("abort", onCallerAbort, { once: true });
     try {
-      response = await this.fetchImpl(url, {
-        redirect: "follow",
-        ...(options.signal ? { signal: options.signal } : {}),
-      });
-    } catch {
-      if (options.signal?.aborted) {
-        return { ok: false, error: new EngineError("cancelled", "The download was cancelled.") };
+      const request = this.fetchImpl(url, { redirect: "follow", signal: controller.signal });
+      const first = await Promise.race([
+        request.then(
+          (value) => ({ kind: "response" as const, value }),
+          () => ({ kind: "error" as const }),
+        ),
+        Bun.sleep(20_000).then(() => ({ kind: "timeout" as const })),
+      ]);
+      if (first.kind !== "response") {
+        controller.abort();
+        void request.catch(() => undefined);
+        if (options.signal?.aborted) {
+          return { ok: false, error: new EngineError("cancelled", "The download was cancelled.") };
+        }
+        // Some networks stall Bun's fetch on large file hosts. The system curl
+        // binary is a common, reliable fallback.
+        const fallback = await this.downloadWithCurl(url, target, options);
+        if (fallback) return fallback;
+        return {
+          ok: false,
+          error: new EngineError("download_failed", "Could not reach the download server."),
+        };
       }
-      return {
-        ok: false,
-        error: new EngineError("download_failed", "Could not reach the download server."),
-      };
+      response = first.value;
+    } finally {
+      options.signal?.removeEventListener("abort", onCallerAbort);
     }
     if (!response.ok || !response.body) {
       return {
@@ -406,6 +428,103 @@ export class EngineManager {
       closeSync(fd);
     }
     return { ok: true, ...(totalBytes !== undefined ? { contentLength: totalBytes } : {}) };
+  }
+
+  /**
+   * Download through the system curl binary. Used when the built-in fetch
+   * stalls or fails on a file host. Returns undefined when curl is missing.
+   */
+  private async downloadWithCurl(
+    url: string,
+    target: string,
+    options: {
+      onProgress?: (progress: EngineProgress) => void;
+      signal?: AbortSignal;
+      expectedBytes?: number;
+    },
+  ): Promise<{ ok: true; contentLength?: number } | { ok: false; error: EngineError } | undefined> {
+    const curl = Bun.which("curl");
+    if (!curl) return undefined;
+    const proc = Bun.spawn(
+      [
+        curl,
+        "-L",
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--http1.1",
+        "--retry",
+        "3",
+        "--retry-delay",
+        "2",
+        "-o",
+        target,
+        url,
+      ],
+      { stdout: "ignore", stderr: "pipe" },
+    );
+    let stderrText = "";
+    if (proc.stderr && typeof proc.stderr !== "string") {
+      void (async () => {
+        try {
+          const reader = proc.stderr.getReader();
+          const decoder = new TextDecoder();
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            stderrText = (stderrText + decoder.decode(value, { stream: true })).slice(-1000);
+          }
+        } catch {
+          // Stream closed.
+        }
+      })();
+    }
+    while (true) {
+      const step = await Promise.race([
+        proc.exited.then((code) => ({ done: true as const, code })),
+        Bun.sleep(500).then(() => ({ done: false as const, code: 0 })),
+      ]);
+      if (options.signal?.aborted) {
+        try {
+          proc.kill();
+        } catch {
+          // Already stopped.
+        }
+        return { ok: false, error: new EngineError("cancelled", "The download was cancelled.") };
+      }
+      if (step.done) {
+        if (step.code !== 0) {
+          return {
+            ok: false,
+            error: new EngineError(
+              "download_failed",
+              stderrText.trim() ? "The download failed." : "Could not reach the download server.",
+            ),
+          };
+        }
+        const size = existsSync(target) ? statSync(target).size : 0;
+        if (size === 0 || (options.expectedBytes !== undefined && size !== options.expectedBytes)) {
+          return {
+            ok: false,
+            error: new EngineError(
+              "download_failed",
+              "The model download was incomplete. Try again.",
+            ),
+          };
+        }
+        return {
+          ok: true,
+          ...(options.expectedBytes !== undefined ? { contentLength: options.expectedBytes } : {}),
+        };
+      }
+      if (options.onProgress && existsSync(target)) {
+        options.onProgress({
+          status: "downloading",
+          completedBytes: statSync(target).size,
+          ...(options.expectedBytes !== undefined ? { totalBytes: options.expectedBytes } : {}),
+        });
+      }
+    }
   }
 }
 
