@@ -75,6 +75,28 @@ export interface PullResult {
   status: "completed";
 }
 
+/** A model that is in memory on the local server right now (`/api/ps`). */
+export interface LoadedModel {
+  model: string;
+  /** Total memory the server reports for the loaded model. */
+  sizeBytes?: number;
+  /** Part of `sizeBytes` that is in GPU or unified memory. */
+  sizeVramBytes?: number;
+  expiresAt?: string;
+}
+
+export interface LoadOptions {
+  /** How long the server keeps the model in memory. Defaults to `5m`. */
+  keepAlive?: string;
+  signal?: AbortSignal;
+}
+
+export interface UnloadOptions {
+  signal?: AbortSignal;
+}
+
+const KEEP_ALIVE = /^(?:\d+(?:\.\d+)?(?:s|m|h)?|-1)$/;
+
 /**
  * Hardware-aware model management: fit report against real memory, download
  * only after explicit consent and a compatibility check, and removal after
@@ -238,6 +260,122 @@ export class ModelManager {
     return { ok: true, value: { model: modelId, status: "completed" } };
   }
 
+  /** Models in memory right now, as reported by `/api/ps`. */
+  async loaded(
+    signal?: AbortSignal,
+  ): Promise<{ ok: true; models: LoadedModel[] } | { ok: false; error: ManagerError }> {
+    const response = await this.get("/api/ps", signal);
+    if (!response.ok) return response;
+    let parsed: unknown;
+    try {
+      parsed = await response.value.json();
+    } catch {
+      return {
+        ok: false,
+        error: new ManagerError("provider_error", "The model server sent an invalid model list."),
+      };
+    }
+    const raw = (parsed as { models?: unknown })?.models;
+    if (!Array.isArray(raw)) {
+      return {
+        ok: false,
+        error: new ManagerError("provider_error", "The model server sent an invalid model list."),
+      };
+    }
+    const models: LoadedModel[] = [];
+    for (const item of raw as Array<Record<string, unknown>>) {
+      const name =
+        typeof item.name === "string"
+          ? item.name
+          : typeof item.model === "string"
+            ? item.model
+            : "";
+      if (name.length === 0) continue;
+      const size = finite(item.size);
+      const vram = finite(item.size_vram);
+      models.push({
+        model: name,
+        ...(size !== undefined ? { sizeBytes: size } : {}),
+        ...(vram !== undefined ? { sizeVramBytes: vram } : {}),
+        ...(typeof item.expires_at === "string" ? { expiresAt: item.expires_at } : {}),
+      });
+    }
+    return { ok: true, models };
+  }
+
+  /**
+   * Load an installed model into memory. This never downloads: the model must
+   * already be on the local server. After loading, the actual memory use is
+   * read from `/api/ps` and returned.
+   */
+  async load(
+    modelId: string,
+    options: LoadOptions = {},
+  ): Promise<
+    { ok: true; model: string; loaded: LoadedModel } | { ok: false; error: ManagerError }
+  > {
+    if (!MODEL_NAME.test(modelId)) {
+      return {
+        ok: false,
+        error: new ManagerError("invalid_name", `Invalid model name: ${modelId}`),
+      };
+    }
+    const keepAlive = options.keepAlive ?? "5m";
+    if (!KEEP_ALIVE.test(keepAlive)) {
+      return {
+        ok: false,
+        error: new ManagerError(
+          "invalid_name",
+          `Invalid keep-alive value: ${keepAlive}`,
+          "Use a value like 5m, 1h, or -1 (keep loaded until unloaded).",
+        ),
+      };
+    }
+    const response = await this.request(
+      "/api/generate",
+      "POST",
+      { model: modelId, prompt: "", keep_alive: keepAlive, stream: false },
+      options.signal,
+    );
+    if (!response.ok) return response;
+    await response.value.body?.cancel().catch(() => {});
+    const listed = await this.loaded(options.signal);
+    if (!listed.ok) return listed;
+    const found = listed.models.find((item) => item.model === modelId);
+    if (!found) {
+      return {
+        ok: false,
+        error: new ManagerError(
+          "provider_error",
+          "The model server accepted the request but did not list the model as loaded.",
+        ),
+      };
+    }
+    return { ok: true, model: modelId, loaded: found };
+  }
+
+  /** Remove a model from memory now (`keep_alive: 0`). The files stay on disk. */
+  async unload(
+    modelId: string,
+    options: UnloadOptions = {},
+  ): Promise<{ ok: true; model: string } | { ok: false; error: ManagerError }> {
+    if (!MODEL_NAME.test(modelId)) {
+      return {
+        ok: false,
+        error: new ManagerError("invalid_name", `Invalid model name: ${modelId}`),
+      };
+    }
+    const response = await this.request(
+      "/api/generate",
+      "POST",
+      { model: modelId, prompt: "", keep_alive: 0, stream: false },
+      options.signal,
+    );
+    if (!response.ok) return response;
+    await response.value.body?.cancel().catch(() => {});
+    return { ok: true, model: modelId };
+  }
+
   /** Remove a model from the local model server. Requires `confirmed: true`. */
   async remove(
     modelId: string,
@@ -259,6 +397,41 @@ export class ModelManager {
     if (!response.ok) return response;
     await response.value.body?.cancel().catch(() => {});
     return { ok: true, value: { model: modelId } };
+  }
+
+  private async get(
+    path: string,
+    signal: AbortSignal | undefined,
+  ): Promise<{ ok: true; value: Response } | { ok: false; error: ManagerError }> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        method: "GET",
+        ...(signal ? { signal } : {}),
+      });
+    } catch (cause) {
+      if (signal?.aborted) {
+        return { ok: false, error: new ManagerError("cancelled", "The request was cancelled.") };
+      }
+      return {
+        ok: false,
+        error: new ManagerError(
+          "provider_error",
+          "Could not reach the local model server.",
+          cause instanceof Error ? `${cause.message}. Start Ollama and try again.` : undefined,
+        ),
+      };
+    }
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: new ManagerError(
+          "provider_error",
+          `The model server returned status ${response.status}.`,
+        ),
+      };
+    }
+    return { ok: true, value: response };
   }
 
   private async request(
@@ -329,6 +502,10 @@ async function* ndjsonLines(body: ReadableStream<Uint8Array> | null): AsyncGener
   } finally {
     reader.releaseLock();
   }
+}
+
+function finite(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 export type { FitReport, FitStatus };

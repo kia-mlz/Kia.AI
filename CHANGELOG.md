@@ -9,6 +9,11 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/models`: `ModelManager.loaded`, `load`, and `unload` via `/api/ps`
+  and `/api/generate` (`keep_alive`), with measured memory use after load.
+- CLI: `kia models loaded`, `kia models load <name> [--keep-alive 5m]`, and
+  `kia models unload <name>`. Model files stay on disk after unload.
+- Phase report `docs/phases/MODEL-RUNTIME.md`.
 - GitHub Pages workflow (`.github/workflows/pages.yml`) and a small static
   landing page in `site/`, so GitHub Deployments becomes active after Pages
   is enabled in the repository settings.

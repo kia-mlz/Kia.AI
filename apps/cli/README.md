@@ -28,6 +28,9 @@ ollama pull llama3.2:3b
 | `models`                                | List models on the local Ollama server with capabilities                           |
 | `models pull <name>`                    | Download a model after a fit and disk check and your consent (`--yes`)             |
 | `models remove <name>`                  | Remove a model after your confirmation (`--yes`)                                   |
+| `models loaded`                         | Show models in memory with real memory use                                         |
+| `models load <name>`                    | Load an installed model into memory (`--keep-alive 5m`)                            |
+| `models unload <name>`                  | Remove a model from memory; files stay on disk                                     |
 | `tests [name]`                          | List detected project test commands; add `--run [--yes] [--timeout ms]` to run one |
 | `git status`                            | Show changed files in the workspace                                                |
 | `git suggest`                           | Suggest a commit message from the changed files                                    |
@@ -49,16 +52,17 @@ ollama pull llama3.2:3b
 
 ## Options and environment
 
-| Item            | Default                                                    |
-| --------------- | ---------------------------------------------------------- |
-| `--model`       | setting `model`, `KIA_MODEL`, else `llama3.2:3b`           |
-| `--semantic`    | Search memories by meaning (needs a local embedding model) |
-| `--embed-model` | setting `memory.embeddingModel`, else `nomic-embed-text`   |
-| `--mode`        | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)         |
-| `--workspace`   | current folder                                             |
-| `--session`     | new session                                                |
-| `KIA_HOME`      | `~/.kia`                                                   |
-| `OLLAMA_HOST`   | `http://127.0.0.1:11434`                                   |
+| Item            | Default                                                           |
+| --------------- | ----------------------------------------------------------------- |
+| `--model`       | setting `model`, `KIA_MODEL`, else `llama3.2:3b`                  |
+| `--semantic`    | Search memories by meaning (needs a local embedding model)        |
+| `--embed-model` | setting `memory.embeddingModel`, else `nomic-embed-text`          |
+| `--keep-alive`  | `5m`; how long a loaded model stays in memory (`kia models load`) |
+| `--mode`        | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)                |
+| `--workspace`   | current folder                                                    |
+| `--session`     | new session                                                       |
+| `KIA_HOME`      | `~/.kia`                                                          |
+| `OLLAMA_HOST`   | `http://127.0.0.1:11434`                                          |
 
 ## Chat commands
 

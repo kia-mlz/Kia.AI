@@ -121,6 +121,7 @@ async function main(argv: string[]): Promise<number> {
         return await runModels(provider, settings, parsed.positionals, {
           ...(parsed.yes ? { yes: true } : {}),
           ...(parsed.profile ? { profile: parsed.profile } : {}),
+          ...(parsed.keepAlive ? { keepAlive: parsed.keepAlive } : {}),
         });
       case "sessions":
         return runSessions(database);
@@ -167,7 +168,7 @@ async function runModels(
   provider: ModelProvider,
   settings: SettingsStore,
   positionals: string[],
-  options: { yes?: boolean; profile?: ResourceProfile },
+  options: { yes?: boolean; profile?: ResourceProfile; keepAlive?: string },
 ): Promise<number> {
   const sub = positionals[0] ?? "list";
   const manager = new ModelManager({
@@ -176,6 +177,15 @@ async function runModels(
     profile: options.profile ?? savedProfile(settings),
   });
   if (sub === "list") return await listModels(manager, options.profile);
+  if (sub === "loaded") return await listLoadedModels(manager);
+  if (sub === "load" || sub === "unload") {
+    const name = positionals[1];
+    if (!name) {
+      line(`Usage: kia models ${sub} <name>`);
+      return 2;
+    }
+    return await changeLoadedModel(manager, sub, name, options.keepAlive);
+  }
   if (sub === "pull" || sub === "remove") {
     const name = positionals[1];
     if (!name) {
@@ -184,8 +194,74 @@ async function runModels(
     }
     return await changeModels(manager, sub, name, options.yes === true, options.profile, settings);
   }
-  line(`Unknown models command: ${sub}. Use list, pull, or remove.`);
+  line(`Unknown models command: ${sub}. Use list, pull, remove, loaded, load, or unload.`);
   return 2;
+}
+
+async function listLoadedModels(manager: ModelManager): Promise<number> {
+  const loaded = await manager.loaded();
+  if (!loaded.ok) {
+    line(`Error: ${loaded.error.message}`);
+    line(loaded.error.recovery);
+    return 1;
+  }
+  const hardware = await manager.hardwareInfo();
+  if (loaded.models.length === 0) {
+    line("No models are loaded in memory.");
+    return 0;
+  }
+  line("MODEL                       MEMORY    VRAM      EXPIRES");
+  let total = 0;
+  let vram = 0;
+  for (const model of loaded.models) {
+    total += model.sizeBytes ?? 0;
+    vram += model.sizeVramBytes ?? 0;
+    const size = model.sizeBytes !== undefined ? formatBytes(model.sizeBytes) : "-";
+    const vramText = model.sizeVramBytes !== undefined ? formatBytes(model.sizeVramBytes) : "-";
+    const expires = model.expiresAt ? model.expiresAt.slice(0, 19).replace("T", " ") : "-";
+    line(`${model.model.padEnd(27)} ${size.padEnd(9)} ${vramText.padEnd(9)} ${expires}`);
+  }
+  const percent =
+    hardware.totalMemoryBytes > 0 ? Math.round((total / hardware.totalMemoryBytes) * 100) : 0;
+  line("");
+  line(
+    `Loaded: ${loaded.models.length} model(s), ${formatBytes(total)} of ${formatBytes(hardware.totalMemoryBytes)} memory (${percent}%)` +
+      (vram > 0 ? `, ${formatBytes(vram)} in GPU/unified memory` : ""),
+  );
+  return 0;
+}
+
+async function changeLoadedModel(
+  manager: ModelManager,
+  action: "load" | "unload",
+  name: string,
+  keepAlive: string | undefined,
+): Promise<number> {
+  if (action === "load") {
+    const result = await manager.load(name, keepAlive ? { keepAlive } : {});
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    const size =
+      result.loaded.sizeBytes !== undefined
+        ? `, ${formatBytes(result.loaded.sizeBytes)} in memory`
+        : "";
+    line(`Loaded: ${result.model}${size}`);
+    if (result.loaded.expiresAt) {
+      line(`Stays loaded until: ${result.loaded.expiresAt.slice(0, 19).replace("T", " ")}`);
+    }
+    return 0;
+  }
+  const result = await manager.unload(name);
+  if (!result.ok) {
+    line(`Error: ${result.error.message}`);
+    line(result.error.recovery);
+    return 1;
+  }
+  line(`Unloaded: ${result.model}. The model files are still on disk.`);
+  return 0;
 }
 
 function savedProfile(settings: SettingsStore): ResourceProfile {

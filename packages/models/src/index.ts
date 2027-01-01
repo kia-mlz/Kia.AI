@@ -8,6 +8,8 @@ export {
 export { detectHardware, formatBytes, type HardwareInfo } from "./hardware.ts";
 export {
   DEFAULT_OLLAMA_URL,
+  type LoadedModel,
+  type LoadOptions,
   ManagerError,
   type ManagerErrorCode,
   ModelManager,
@@ -16,6 +18,7 @@ export {
   type PullOptions,
   type PullProgress,
   type PullResult,
+  type UnloadOptions,
 } from "./manager.ts";
 export {
   memoryBudget,

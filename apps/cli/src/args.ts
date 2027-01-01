@@ -34,6 +34,8 @@ export interface ParsedArgs {
   semantic?: boolean;
   /** Embedding model name for semantic memory search (`--embed-model`). */
   embedModel?: string;
+  /** How long a loaded model stays in memory (`kia models load --keep-alive`). */
+  keepAlive?: string;
   /** Commit message for `kia git commit`. */
   message?: string;
   /** Test timeout in milliseconds. */
@@ -150,6 +152,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         }
         parsed.embedModel = value.trim();
         break;
+      case "keep-alive":
+        if (!value || value.trim().length === 0) {
+          return { ...parsed, error: "--keep-alive needs a value." };
+        }
+        parsed.keepAlive = value.trim();
+        break;
       case "help":
         parsed.command = "help";
         break;
@@ -177,6 +185,9 @@ Usage:
   kia models [list] [options]   List installed models with a fit report
   kia models pull <name>        Download a model (asks first, or use --yes)
   kia models remove <name>      Remove a local model (asks first, or use --yes)
+  kia models loaded            Show models in memory with actual memory use
+  kia models load <name>        Load an installed model into memory (--keep-alive 5m)
+  kia models unload <name>      Remove a model from memory (files stay on disk)
   kia sessions                  List saved conversations
   kia memory [list]             List saved memories
   kia memory search <text>      Search memories by keyword (add --semantic for meaning)
@@ -210,6 +221,7 @@ Options:
   --semantic           Search memories by meaning with a local embedding model
   --embed-model <name> Embedding model for semantic memory search
                        (default: setting "memory.embeddingModel", else nomic-embed-text)
+  --keep-alive <value> How long a loaded model stays in memory (default 5m)
 
 Chat commands:
   /exit                Leave the chat

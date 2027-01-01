@@ -6,9 +6,11 @@ Updated: 2027-01-01
 
 Phase 7 done (`@kia/coding`: diff preview, approved file changes, project test
 detection and runs, git branch and commit help; CLI `kia tests` and `kia git`),
-memory extraction done (`@kia/memory`, `kia memory`), and optional semantic
+memory extraction done (`@kia/memory`, `kia memory`), optional semantic
 memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
-`kia memory search --semantic`). Next: model load/unload control.
+`kia memory search --semantic`), and model load/unload with measured memory
+done (`kia models loaded|load|unload`). Next: memory-assisted extraction with
+a model, or Phase 8 (skills, MCP, hooks).
 
 ## Completed
 
@@ -31,13 +33,16 @@ memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
   schema v2 `memory_embeddings`, `MemoryEmbeddingStore`, `indexMemories`,
   `semanticSearch`, `kia memory index|search --semantic`
   (`docs/phases/SEMANTIC-MEMORY.md`).
+- Model load/unload and measured memory use: `ModelManager.loaded/load/unload`,
+  `kia models loaded|load|unload`, `--keep-alive`
+  (`docs/phases/MODEL-RUNTIME.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 187 passed, 0 failed (12 files)
+- `bun test`: 194 passed, 0 failed (12 files)
 - `bun run build`: 10 packages built
 - Schema: latest version 2 (v1 databases migrate in place).
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
@@ -89,6 +94,9 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 - `.github/workflows/pages.yml` publishes `site/` with GitHub Pages on every
   push to `main` (and on manual run). It uses the `github-pages` environment,
   so a successful run shows on the GitHub Deployments page.
+- State: the first run failed at `actions/configure-pages` because Pages is
+  still off (checked on 2027-01-01). A failed `github-pages` deployment is
+  listed.
 - One-time setting on GitHub: Settings → Pages → Build and deployment →
   Source: GitHub Actions. Until this is on, the workflow fails at the Pages
   steps. After it is on, run the workflow again (push or Actions → Pages →
@@ -114,7 +122,7 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 
 ## Next actions
 
-1. Model load/unload control and real usage measurement after load.
-2. Set up a remote mirror when the user has a second repository.
-3. Optional model-assisted memory extraction on top of the rule-based one.
-4. Hybrid ranking (keyword plus semantic score) if wanted.
+1. Set up a remote mirror when the user has a second repository.
+2. Optional model-assisted memory extraction on top of the rule-based one.
+3. Hybrid ranking (keyword plus semantic score) if wanted.
+4. Phase 8: skills, MCP, hooks, plugin discovery and permissions.

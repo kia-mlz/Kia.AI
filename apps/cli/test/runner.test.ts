@@ -99,6 +99,19 @@ describe("parseArgs", () => {
     );
   });
 
+  test("parses model load options", () => {
+    const loaded = parseArgs(["models", "load", "llama3.2:3b", "--keep-alive", "10m"]);
+    expect(loaded.positionals).toEqual(["load", "llama3.2:3b"]);
+    expect(loaded.keepAlive).toBe("10m");
+    expect(parseArgs(["models", "unload", "llama3.2:3b"]).positionals).toEqual([
+      "unload",
+      "llama3.2:3b",
+    ]);
+    expect(parseArgs(["models", "load", "x", "--keep-alive"]).error).toContain(
+      "--keep-alive needs a value",
+    );
+  });
+
   test("reports unknown commands, unknown options, and bad values", () => {
     expect(parseArgs(["nope"]).error).toContain("Unknown command");
     expect(parseArgs(["chat", "--bad", "x"]).error).toContain("Unknown option");
