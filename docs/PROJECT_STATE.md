@@ -13,7 +13,10 @@ memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
 skills, MCP tools, hooks, disabled-by-default plugins, `kia skills|plugins`),
 and Phase 9 done (`@kia/media`: media backend interfaces, fake and unavailable
 backends, SQLite media queue, `kia media`).
-Next: Phase 10 (evolution) or Phase 5 (desktop).
+Phase 5 started from the KiaDot brand book image: `apps/desktop` has the
+KiaDot tokens, a React + Vite UI (chat, brand, settings), and a local Bun API
+server. The Tauri shell, token streaming, and approval dialog remain.
+Next: rest of Phase 5, or Phase 10 (evolution).
 
 ## Completed
 
@@ -46,6 +49,10 @@ Next: Phase 10 (evolution) or Phase 5 (desktop).
   understanding, image generation, image edit, audio transcription, and video
   generation; `none` and `fake` backends; schema v3 `media_jobs` queue with
   audit records; CLI `kia media` (`docs/phases/PHASE-9.md`).
+- Phase 5 (UI part): KiaDot color tokens sampled from the Brand Book image,
+  React 19 + Vite desktop UI in `apps/desktop` (chat, brand kit, settings,
+  RTL Persian, light and dark), local Bun API using the same packages as the
+  CLI (`docs/phases/PHASE-5.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
@@ -53,8 +60,10 @@ Next: Phase 10 (evolution) or Phase 5 (desktop).
 - `bun run typecheck`: ok
 - `bun run lint`: ok
 - `bun test`: 218 passed, 0 failed (14 files)
-- `bun run build`: 12 packages built
+- `bun run build`: 13 packages built (includes the Vite desktop UI)
 - Schema: latest version 3 (older databases migrate in place).
+- Desktop UI checked in the local browser: Chat, Brand, and Settings screens
+  render with no console errors; API returns real status and provider errors.
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
   `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
   Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
@@ -75,16 +84,16 @@ Compatibility note: `Not tested` below still applies to real model runs.
 
 - No real Ollama server was available to test `kia chat` and `kia ask` end to
   end.
-- No Brand Book PDF or logo files were in the ZIP. Design tokens and desktop
-  UI are blocked on those assets.
-- Tauri desktop build needs Rust and cannot be verified in this Linux
-  environment.
+- The Brand Book arrived as a 256 × 1600 image. Colors are sampled from it;
+  text rules and the exact logo shape are not readable.
+- The Tauri desktop shell needs Rust and is not built yet. The UI runs as a
+  local web app (`apps/desktop`).
 - CI workflow has not run on GitHub (no remote in this sandbox).
 
 ## Pending decisions
 
-1. Phase 5 (desktop) is blocked on Brand Book assets and Rust. In the meantime
-   the CLI is the user-facing app.
+1. Phase 5 (desktop): the React UI and KiaDot tokens exist in `apps/desktop`.
+   The Tauri shell waits for Rust. The CLI is still the main app for now.
 2. Semantic memory: local embeddings through Ollama are supported with
    `nomic-embed-text` as the default. A real embedding model run is not tested
    yet because Ollama is not installed here.
@@ -135,5 +144,6 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 1. Set up a remote mirror when the user has a second repository.
 2. Optional model-assisted memory extraction on top of the rule-based one.
 3. Hybrid ranking (keyword plus semantic score) if wanted.
-4. Phase 10: evolution (trajectories, proposals, checks, rollback).
-5. A real local media backend adapter when one is chosen (image, speech).
+4. Rest of Phase 5: Tauri shell, token streaming, tool approval dialog.
+5. Phase 10: evolution (trajectories, proposals, checks, rollback).
+6. A real local media backend adapter when one is chosen (image, speech).

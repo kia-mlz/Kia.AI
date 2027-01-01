@@ -1,0 +1,30 @@
+{
+  "name": "@kia/desktop",
+  "version": "0.1.0",
+  "description": "KiaDot desktop interface for Kia.AI: React UI with the KiaDot design tokens and a local Bun API server.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "server": "bun run server.ts"
+  },
+  "dependencies": {
+    "@kia/agent-runtime": "workspace:*",
+    "@kia/permissions": "workspace:*",
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
+    "@kia/storage": "workspace:*",
+    "@kia/tools": "workspace:*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "vite": "^7.2.0"
+  }
+}

@@ -1,0 +1,106 @@
+export interface StatusResponse {
+  api: boolean;
+  workspace: string;
+  home: string;
+  database: { path: string; schemaVersion: number };
+  model: string;
+  mode: PermissionMode;
+  modelServer: { ok: boolean; url: string; version?: string; error?: string };
+}
+
+export type PermissionMode = "suggest" | "ask" | "auto-edit" | "full-auto";
+
+export const PERMISSION_MODES: readonly PermissionMode[] = [
+  "suggest",
+  "ask",
+  "auto-edit",
+  "full-auto",
+];
+
+export const MODE_LABELS: Record<PermissionMode, string> = {
+  suggest: "پیشنهاد",
+  ask: "پرسش",
+  "auto-edit": "ویرایش خودکار",
+  "full-auto": "خودکار کامل",
+};
+
+export interface ModelOption {
+  id: string;
+  contextWindow: number | null;
+  supportsTools: boolean;
+  supportsVision: boolean;
+}
+
+export interface SessionSummary {
+  id: string;
+  title: string;
+  model: string;
+  updatedAt: string;
+}
+
+export interface ToolActivity {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+  status: string;
+  output: string;
+}
+
+export interface StoredMessage {
+  id: string;
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  name?: string;
+  toolCallId?: string;
+  createdAt: string;
+}
+
+export interface ChatResponse {
+  ok: boolean;
+  text: string;
+  sessionId: string;
+  error?: string;
+  tools?: ToolActivity[];
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+  });
+  const data = (await response.json()) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`);
+  return data;
+}
+
+export function getStatus(): Promise<StatusResponse> {
+  return request<StatusResponse>("/api/status");
+}
+
+export function getModels(): Promise<{ ok: boolean; models: ModelOption[]; error?: string }> {
+  return request("/api/models");
+}
+
+export function getSessions(): Promise<{ sessions: SessionSummary[] }> {
+  return request("/api/sessions");
+}
+
+export function getMessages(id: string): Promise<{ messages: StoredMessage[] }> {
+  return request(`/api/sessions/${encodeURIComponent(id)}/messages`);
+}
+
+export function saveSettings(input: { model?: string; mode?: PermissionMode }): Promise<{
+  model: string;
+  mode: PermissionMode;
+}> {
+  return request("/api/settings", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function sendChat(input: {
+  text: string;
+  sessionId?: string;
+  model?: string;
+  mode?: PermissionMode;
+}): Promise<ChatResponse> {
+  return request("/api/chat", { method: "POST", body: JSON.stringify(input) });
+}

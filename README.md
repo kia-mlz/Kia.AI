@@ -41,8 +41,7 @@ own computer with local open-weight models. No paid API and no account are neede
 | Skills, MCP tools, hooks, plugins (`kia skills`, `kia plugins`) | Implemented                                                  |
 | CLI app (`kia chat`, `ask`, `models`, `doctor`)                 | Implemented                                                  |
 | Coding workflow (diff preview, tests, git help)                 | Implemented                                                  |
-| Desktop application                                             | Planned                                                      |
-| Skills, MCP, hooks                                              | Planned                                                      |
+| Desktop UI (React + Vite, KiaDot tokens, `apps/desktop`)        | Partial (Tauri shell pending Rust)                           |
 | Image, audio, and video interfaces, media queue (`kia media`)   | Implemented (fake and unavailable backends; no real backend) |
 | Controlled self-evolution                                       | Planned                                                      |
 

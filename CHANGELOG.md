@@ -9,6 +9,12 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `apps/desktop` (`@kia/desktop`): KiaDot design tokens sampled from the Brand
+  Book image, React 19 + Vite 7 UI (RTL Persian, light and dark) with Chat,
+  Brand, and Settings screens, and a local Bun API server on `127.0.0.1:8787`
+  using the CLI packages. Tauri shell not built yet.
+- Phase report `docs/phases/PHASE-5.md`, desktop README, and screenshots in
+  `docs/assets/`.
 - `@kia/media`: `MediaBackend` interface with image understanding, image
   generation, image edit, audio transcription, and video generation;
   `MediaCapabilities`; `MediaError`; `UnavailableMediaBackend` (default,

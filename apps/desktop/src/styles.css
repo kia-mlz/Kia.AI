@@ -1,0 +1,886 @@
+/* KiaDot design tokens, inspired by the KiaDot brand book. */
+:root {
+  --kia-navy: #0c1424;
+  --kia-navy-soft: #1a2438;
+  --kia-gold: #f8c860;
+  --kia-gold-strong: #e5a83f;
+  --kia-gold-soft: #fff2d4;
+  --kia-indigo: #6060f8;
+  --kia-indigo-strong: #4b4be0;
+  --kia-indigo-soft: #ececff;
+  --kia-blue: #6090f8;
+  --kia-blue-soft: #e6eeff;
+  --kia-mint: #28c890;
+  --kia-mint-soft: #c6f0db;
+  --kia-green: #108060;
+  --kia-green-soft: #9aecda;
+  --kia-coral: #f87040;
+  --kia-coral-soft: #ffdbcb;
+  --kia-red: #e02818;
+  --kia-red-soft: #ffe1dc;
+  --kia-surface: #fcfbfe;
+  --kia-surface-alt: #f4f3fa;
+  --kia-card: #ffffff;
+  --kia-line: #e8e6f0;
+  --kia-text: #0c1424;
+  --kia-muted: #6b7185;
+  --kia-shadow: 0 10px 30px rgba(12, 20, 36, 0.07);
+  --kia-shadow-soft: 0 2px 10px rgba(12, 20, 36, 0.05);
+  --kia-radius-sm: 10px;
+  --kia-radius: 16px;
+  --kia-radius-lg: 22px;
+  --kia-font: "Vazirmatn", "IRANSans", "SF Pro Text", -apple-system, "Segoe UI", Tahoma, sans-serif;
+}
+
+[data-theme="dark"] {
+  --kia-surface: #0c1424;
+  --kia-surface-alt: #121b2e;
+  --kia-card: #182238;
+  --kia-line: #26314b;
+  --kia-text: #f4f6fb;
+  --kia-muted: #9aa3b8;
+  --kia-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+  --kia-shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --kia-indigo-soft: #23244d;
+  --kia-blue-soft: #1c2a4b;
+  --kia-gold-soft: #3b2f18;
+  --kia-mint-soft: #123b31;
+  --kia-red-soft: #3d1e1b;
+  --kia-coral-soft: #3d2418;
+  --kia-green-soft: #123d34;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--kia-font);
+  background: var(--kia-surface);
+  color: var(--kia-text);
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+code {
+  direction: ltr;
+  unicode-bidi: embed;
+  font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  font-size: 0.85em;
+  background: var(--kia-surface-alt);
+  border: 1px solid var(--kia-line);
+  border-radius: 6px;
+  padding: 0 5px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 276px 1fr;
+  height: 100%;
+}
+
+/* Sidebar */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px 14px;
+  background: var(--kia-surface-alt);
+  border-inline-start: 1px solid var(--kia-line);
+  border-inline-end: 1px solid var(--kia-line);
+  overflow: hidden;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wordmark-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.wordmark-name {
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: 0.01em;
+}
+
+.wordmark.compact .wordmark-name {
+  font-size: 1.15rem;
+}
+
+.wordmark-sub {
+  font-size: 0.78rem;
+  color: var(--kia-muted);
+}
+
+.kia-mark {
+  color: var(--kia-navy);
+  flex: none;
+}
+
+[data-theme="dark"] .kia-mark {
+  color: #0c1424;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--kia-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  color: var(--kia-text);
+}
+
+.nav-item:hover {
+  background: var(--kia-card);
+}
+
+.nav-item.active {
+  background: var(--kia-card);
+  color: var(--kia-indigo);
+  font-weight: 700;
+  box-shadow: var(--kia-shadow-soft);
+}
+
+.nav-icon {
+  width: 18px;
+  text-align: center;
+}
+
+.sessions {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.section-label {
+  font-size: 0.75rem;
+  color: var(--kia-muted);
+  padding: 4px 6px;
+}
+
+.empty-note {
+  margin: 0;
+  padding: 6px;
+  font-size: 0.82rem;
+  color: var(--kia-muted);
+}
+
+.session-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--kia-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  color: var(--kia-text);
+}
+
+.session-item:hover {
+  background: var(--kia-card);
+}
+
+.session-item.active {
+  background: var(--kia-indigo-soft);
+}
+
+.session-title {
+  font-size: 0.88rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-time {
+  font-size: 0.72rem;
+  color: var(--kia-muted);
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--kia-muted);
+  border-top: 1px solid var(--kia-line);
+  padding-top: 12px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.status-dot.ok {
+  background: var(--kia-mint);
+}
+
+.status-dot.warn {
+  background: var(--kia-gold);
+}
+
+.status-dot.bad {
+  background: var(--kia-red);
+}
+
+/* Buttons */
+.btn {
+  border: 1px solid transparent;
+  border-radius: var(--kia-radius-sm);
+  padding: 9px 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.05s ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-block {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-primary {
+  background: var(--kia-indigo);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--kia-indigo-strong);
+}
+
+.btn-accent {
+  background: var(--kia-gold);
+  color: var(--kia-navy);
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: var(--kia-gold-strong);
+}
+
+.btn-ghost {
+  background: var(--kia-card);
+  border-color: var(--kia-line);
+  color: var(--kia-text);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--kia-indigo);
+}
+
+.btn-plus {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--kia-radius-sm);
+  border: 1px solid var(--kia-line);
+  background: var(--kia-card);
+  cursor: pointer;
+  font-size: 1.05rem;
+}
+
+.icon-btn:hover {
+  border-color: var(--kia-indigo);
+}
+
+/* Main */
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 24px;
+  background: var(--kia-card);
+  border-bottom: 1px solid var(--kia-line);
+}
+
+.topbar-title h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--kia-muted);
+}
+
+.field select {
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-surface);
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  min-width: 0;
+  max-width: 190px;
+}
+
+.field-block {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.banner {
+  padding: 10px 24px;
+  font-size: 0.85rem;
+}
+
+.banner-error {
+  background: var(--kia-red-soft);
+  color: var(--kia-red);
+}
+
+/* Chat */
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hero {
+  margin: auto;
+  max-width: 560px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 0;
+}
+
+.hero-lead {
+  margin: 0;
+  color: var(--kia-muted);
+  font-size: 0.95rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.chip {
+  border: 1px solid var(--kia-line);
+  background: var(--kia-card);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--kia-indigo);
+  color: var(--kia-indigo);
+}
+
+.bubble {
+  display: flex;
+  gap: 10px;
+  max-width: 780px;
+}
+
+.bubble-user {
+  align-self: flex-start;
+  flex-direction: row-reverse;
+}
+
+.bubble-assistant {
+  align-self: flex-end;
+}
+
+.bubble-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bubble-text {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--kia-radius);
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--kia-card);
+  border: 1px solid var(--kia-line);
+  box-shadow: var(--kia-shadow-soft);
+}
+
+.bubble-user .bubble-text {
+  background: var(--kia-indigo-soft);
+  border-color: transparent;
+}
+
+.bubble-error .bubble-text {
+  background: var(--kia-red-soft);
+  color: var(--kia-red);
+  border-color: transparent;
+}
+
+.typing {
+  color: var(--kia-muted);
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--kia-navy);
+  color: var(--kia-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex: none;
+  margin-top: 4px;
+}
+
+.tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tool-card {
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-sm);
+  background: var(--kia-surface-alt);
+  font-size: 0.8rem;
+  padding: 6px 10px;
+}
+
+.tool-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tool-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-name {
+  font-weight: 600;
+}
+
+.tool-status {
+  color: var(--kia-muted);
+}
+
+.tool-ok .tool-status {
+  color: var(--kia-green);
+}
+
+.tool-error .tool-status,
+.tool-denied .tool-status {
+  color: var(--kia-red);
+}
+
+.tool-effects .tool-status {
+  color: var(--kia-coral);
+}
+
+.tool-output {
+  margin: 6px 0 2px;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.78rem;
+  color: var(--kia-muted);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0 24px;
+  padding: 10px;
+  background: var(--kia-card);
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius-lg);
+  box-shadow: var(--kia-shadow);
+}
+
+.composer textarea {
+  flex: 1;
+  border: 0;
+  resize: none;
+  background: transparent;
+  outline: none;
+  padding: 6px 8px;
+  line-height: 1.7;
+  min-height: 44px;
+}
+
+.btn-send {
+  padding: 9px 22px;
+  border-radius: var(--kia-radius);
+}
+
+.composer-hint {
+  padding: 8px 28px 14px;
+  font-size: 0.75rem;
+  color: var(--kia-muted);
+}
+
+/* Panels and cards */
+.panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.card {
+  background: var(--kia-card);
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius);
+  padding: 18px 20px;
+  box-shadow: var(--kia-shadow-soft);
+}
+
+.card h2,
+.card h3 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.card-dark {
+  background: var(--kia-navy);
+  color: #f4f6fb;
+  border-color: transparent;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.kv dt {
+  color: var(--kia-muted);
+}
+
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--kia-muted);
+  font-size: 0.85rem;
+  margin: 8px 0 0;
+}
+
+.card-dark .hint {
+  color: #b8c0d4;
+}
+
+/* Brand page */
+.brand-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 10px 0 22px;
+}
+
+.section-title {
+  margin: 26px 0 12px;
+  font-size: 1.05rem;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.swatch {
+  background: var(--kia-card);
+  border: 1px solid var(--kia-line);
+  border-radius: var(--kia-radius);
+  overflow: hidden;
+  box-shadow: var(--kia-shadow-soft);
+}
+
+.swatch-chip {
+  height: 76px;
+  border-bottom: 1px solid var(--kia-line);
+}
+
+.swatch-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+}
+
+.swatch-meta span {
+  color: var(--kia-muted);
+}
+
+.logo-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.logo-card {
+  border-radius: var(--kia-radius);
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+}
+
+.logo-light {
+  background: #ffffff;
+  border: 1px solid var(--kia-line);
+  color: #0c1424;
+}
+
+.logo-dark {
+  background: var(--kia-navy);
+  color: #ffffff;
+}
+
+.logo-gold {
+  background: var(--kia-gold);
+  color: #0c1424;
+}
+
+.logo-dark .kia-mark,
+.logo-gold .kia-mark {
+  color: #0c1424;
+}
+
+.type-display {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.type-title {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.type-body {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.type-muted {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--kia-muted);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.badge-ok {
+  background: var(--kia-mint-soft);
+  color: var(--kia-green);
+}
+
+.badge-warn {
+  background: var(--kia-coral-soft);
+  color: #a33c14;
+}
+
+.badge-error {
+  background: var(--kia-red-soft);
+  color: var(--kia-red);
+}
+
+.badge-info {
+  background: var(--kia-blue-soft);
+  color: var(--kia-indigo-strong);
+}
+
+.badge-gold {
+  background: var(--kia-gold-soft);
+  color: #7a5310;
+}
+
+@media (max-width: 860px) {
+  .app {
+    grid-template-columns: 84px 1fr;
+  }
+
+  .sidebar {
+    padding: 14px 8px;
+  }
+
+  .field > span,
+  .btn-block,
+  .sessions,
+  .sidebar .wordmark-text,
+  .sidebar-footer span:last-child,
+  .sidebar .nav-item span:not(.nav-icon) {
+    display: none;
+  }
+
+  .sidebar-brand {
+    display: flex;
+    justify-content: center;
+  }
+
+  .topbar {
+    padding: 10px 14px;
+  }
+
+  .topbar-title {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .topbar-title h1 {
+    font-size: 0.95rem;
+  }
+
+  .composer {
+    margin: 0 12px;
+  }
+
+  .composer-hint {
+    padding: 8px 16px 12px;
+  }
+
+  .messages {
+    padding: 18px 12px 10px;
+  }
+
+  .panel {
+    padding: 16px 12px;
+  }
+}

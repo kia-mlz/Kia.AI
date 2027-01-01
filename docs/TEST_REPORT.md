@@ -3,14 +3,15 @@
 Date: 2027-01-01. Environment: macOS (Apple Silicon), Bun 1.5.0. Earlier
 Phases 2–6 were verified on Linux (cloud VM), Bun 1.3.14.
 
-## Commands and results (Phase 9: media)
+## Commands and results (Phase 5 desktop UI)
 
-| Check                      | Command             | Result                                                                                                                              |
-| -------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck                  | `bun run typecheck` | Passed                                                                                                                              |
-| Lint and format            | `bun run lint`      | Passed                                                                                                                              |
-| Unit and integration tests | `bun test`          | 218 passed, 0 failed, 14 files                                                                                                      |
-| Build                      | `bun run build`     | Passed: 12 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, extensions, media, cli) |
+| Check                      | Command                     | Result                                                                                                                                          |
+| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck                  | `bun run typecheck`         | Passed                                                                                                                                          |
+| Lint and format            | `bun run lint`              | Passed                                                                                                                                          |
+| Unit and integration tests | `bun test`                  | 218 passed, 0 failed, 14 files                                                                                                                  |
+| Build                      | `bun run build`             | Passed: 13 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, extensions, media, cli, desktop UI) |
+| Desktop UI in browser      | Vite dev + API on 127.0.0.1 | Chat, Brand, Settings screens render; no console errors; `/api/status` and `/api/chat` return real data and provider errors                     |
 
 Test files:
 

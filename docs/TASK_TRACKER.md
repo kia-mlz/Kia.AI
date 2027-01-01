@@ -22,14 +22,15 @@ Updated: 2027-01-01
 - [x] Model load/unload and measured memory use: `ModelManager.loaded/load/unload`, `kia models loaded|load|unload`, `--keep-alive`
 - [x] Phase 8: `@kia/extensions` — skills, MCP stdio tools, `pre_tool_use` hooks, plugin discovery with enable/disable, CLI `kia skills` and `kia plugins`
 - [x] Phase 9: `@kia/media` — `MediaBackend` (image understand/generate/edit, audio transcription, video), fake and unavailable backends, schema v3 SQLite media queue with audit records, CLI `kia media`
+- [x] Phase 5 (UI part): KiaDot tokens sampled from the brand book, React + Vite desktop UI (chat, brand, settings, light/dark, RTL), local Bun API server, screenshots in `docs/assets`
 
 ## Next
 
+- [ ] Phase 5 (rest): Tauri shell (needs Rust), token streaming, tool approval dialog, end-to-end run with a real local model
 - [ ] Phase 10: evolution — trajectories, skill and prompt proposals, checks, rollback, human approval
-- [ ] Phase 5: KiaDot design tokens and desktop app (blocked on Brand Book assets and Rust)
 
 ## Blocked
 
-- Brand tokens and UI: need original Brand Book PDF and logo files.
-- macOS packaging and signing: need macOS, Rust, and Apple Developer resources for notarization.
+- Tauri desktop shell and macOS packaging: need Rust and Apple Developer resources for notarization.
+- Exact logo and type rules: need the original Brand Book file at full resolution (the delivered image is 256 × 1600).
 - [ ] Remote GitHub mirror to a second repository (needs a destination and a token)

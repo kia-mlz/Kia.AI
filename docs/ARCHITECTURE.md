@@ -64,12 +64,12 @@ provider, or a specific media backend. `shared` imports no other package.
 
 ## 4. Design decisions
 
-| Decision                                            | Reason                                 | Trade-off                                                                 |
-| --------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
-| Bun workspaces, no build step for internal packages | Fast, simple, zero config              | Packages are consumed as TypeScript source. Bundling is for release only. |
-| `Result<T, E>` at boundaries                        | Expected failures are explicit         | A little more code than exceptions                                        |
-| Strict TypeScript with `noUncheckedIndexedAccess`   | Catches real bugs                      | More checks for array access                                              |
-| Biome for lint and format                           | One tool, fast, no plugin chain        | Fewer rules than an ESLint plugin set                                     |
-| `KIA_HOME` override                                 | Tests never touch the real home folder | One extra environment check                                               |
-| Fake provider and fake media backend first          | Every test runs without a model or GPU | Fakes must stay honest: no fake result may look like a real one           |
-| Desktop: Tauri target, Rust not installed yet       | Fits the product target                | Desktop build is blocked until Rust is installed                          |
+| Decision                                            | Reason                                              | Trade-off                                                                 |
+| --------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| Bun workspaces, no build step for internal packages | Fast, simple, zero config                           | Packages are consumed as TypeScript source. Bundling is for release only. |
+| `Result<T, E>` at boundaries                        | Expected failures are explicit                      | A little more code than exceptions                                        |
+| Strict TypeScript with `noUncheckedIndexedAccess`   | Catches real bugs                                   | More checks for array access                                              |
+| Biome for lint and format                           | One tool, fast, no plugin chain                     | Fewer rules than an ESLint plugin set                                     |
+| `KIA_HOME` override                                 | Tests never touch the real home folder              | One extra environment check                                               |
+| Fake provider and fake media backend first          | Every test runs without a model or GPU              | Fakes must stay honest: no fake result may look like a real one           |
+| Desktop: React + Vite UI now, Tauri shell later     | UI and tokens can be built and checked without Rust | Tauri shell needs Rust; the UI currently runs as a local web app          |
