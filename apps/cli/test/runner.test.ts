@@ -99,6 +99,19 @@ describe("parseArgs", () => {
     );
   });
 
+  test("parses the skills and plugins commands", () => {
+    expect(parseArgs(["skills"]).command).toBe("skills");
+    expect(parseArgs(["skills", "show", "code-review"]).positionals).toEqual([
+      "show",
+      "code-review",
+    ]);
+    expect(parseArgs(["plugins", "enable", "my-plugin"]).positionals).toEqual([
+      "enable",
+      "my-plugin",
+    ]);
+    expect(parseArgs(["plugins"]).command).toBe("plugins");
+  });
+
   test("parses model load options", () => {
     const loaded = parseArgs(["models", "load", "llama3.2:3b", "--keep-alive", "10m"]);
     expect(loaded.positionals).toEqual(["load", "llama3.2:3b"]);

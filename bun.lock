@@ -19,6 +19,7 @@
       "dependencies": {
         "@kia/agent-runtime": "workspace:*",
         "@kia/coding": "workspace:*",
+        "@kia/extensions": "workspace:*",
         "@kia/memory": "workspace:*",
         "@kia/models": "workspace:*",
         "@kia/permissions": "workspace:*",
@@ -44,6 +45,16 @@
         "@kia/permissions": "workspace:*",
         "@kia/providers": "workspace:*",
         "@kia/shared": "workspace:*",
+        "@kia/tools": "workspace:*",
+      },
+    },
+    "packages/extensions": {
+      "name": "@kia/extensions",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+        "@kia/storage": "workspace:*",
         "@kia/tools": "workspace:*",
       },
     },
@@ -130,6 +141,8 @@
     "@kia/cli": ["@kia/cli@workspace:apps/cli"],
 
     "@kia/coding": ["@kia/coding@workspace:packages/coding"],
+
+    "@kia/extensions": ["@kia/extensions@workspace:packages/extensions"],
 
     "@kia/memory": ["@kia/memory@workspace:packages/memory"],
 

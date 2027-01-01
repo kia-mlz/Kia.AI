@@ -14,6 +14,8 @@ export interface RunProcessOptions {
   timeoutMs: number;
   signal: AbortSignal;
   maxOutputChars: number;
+  /** Extra environment variables merged into the minimal child environment. */
+  env?: Record<string, string>;
 }
 
 /** Minimal environment for child processes. Never passes the full parent env. */
@@ -54,7 +56,7 @@ export async function runProcess(
   try {
     proc = Bun.spawn([...argv], {
       cwd: options.cwd,
-      env: safeChildEnv(),
+      env: safeChildEnv(options.env),
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",

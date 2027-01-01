@@ -1,0 +1,19 @@
+{
+  "name": "@kia/extensions",
+  "version": "0.1.0",
+  "description": "Extensions for Kia.AI: skills, MCP servers, hooks, and plugin discovery with explicit user permission.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
+    "@kia/storage": "workspace:*",
+    "@kia/tools": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

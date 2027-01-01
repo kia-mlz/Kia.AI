@@ -20,10 +20,11 @@ Updated: 2027-01-01
 - [x] Memory extraction from conversations with user controls: `@kia/memory`, `off`/`ask`/`auto` modes, secret filter, deduplication, CLI `kia memory`
 - [x] Semantic memory search with optional local embeddings: schema v2, `MemoryEmbeddingStore`, `EmbeddingProvider`, `kia memory index`, `kia memory search --semantic`
 - [x] Model load/unload and measured memory use: `ModelManager.loaded/load/unload`, `kia models loaded|load|unload`, `--keep-alive`
+- [x] Phase 8: `@kia/extensions` — skills, MCP stdio tools, `pre_tool_use` hooks, plugin discovery with enable/disable, CLI `kia skills` and `kia plugins`
 
 ## Next
 
-- [ ] Phase 8: skills, MCP, hooks, plugin discovery and permissions
+- [ ] Phase 9: multimodal interfaces and media queue
 - [ ] Phase 5: KiaDot design tokens and desktop app (blocked on Brand Book assets and Rust)
 
 ## Blocked

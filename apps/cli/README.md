@@ -21,34 +21,37 @@ ollama pull llama3.2:3b
 
 ## Commands
 
-| Command                                 | Purpose                                                                            |
-| --------------------------------------- | ---------------------------------------------------------------------------------- |
-| `chat`                                  | Interactive chat with streaming and tool approvals                                 |
-| `ask <text...>`                         | One task, one answer, then exit                                                    |
-| `models`                                | List models on the local Ollama server with capabilities                           |
-| `models pull <name>`                    | Download a model after a fit and disk check and your consent (`--yes`)             |
-| `models remove <name>`                  | Remove a model after your confirmation (`--yes`)                                   |
-| `models loaded`                         | Show models in memory with real memory use                                         |
-| `models load <name>`                    | Load an installed model into memory (`--keep-alive 5m`)                            |
-| `models unload <name>`                  | Remove a model from memory; files stay on disk                                     |
-| `tests [name]`                          | List detected project test commands; add `--run [--yes] [--timeout ms]` to run one |
-| `git status`                            | Show changed files in the workspace                                                |
-| `git suggest`                           | Suggest a commit message from the changed files                                    |
-| `git branch [name]`                     | List branches, or create and switch to a new branch                                |
-| `git switch <name>`                     | Switch to an existing branch                                                       |
-| `git commit -m <msg>`                   | Commit the changed files (never pushes)                                            |
-| `sessions`                              | List saved conversations                                                           |
-| `memory`                                | List saved memories (`--category` filters the list)                                |
-| `memory search <text>`                  | Search memories by keyword (add `--semantic` for meaning)                          |
-| `memory index`                          | Build local embeddings for saved memories (optional)                               |
-| `memory add <text>`                     | Add a memory by hand (`--category`, default `user`)                                |
-| `memory delete <id>`                    | Delete one memory                                                                  |
-| `memory mode [off\|ask\|auto]`          | Show or set automatic memory extraction                                            |
-| `memory extract [--session id] [--yes]` | Find memory candidates in a saved session                                          |
-| `backup`                                | Write a consistent database backup to `~/.kia/backups`                             |
-| `restore <file>`                        | Restore the database from a backup                                                 |
-| `doctor`                                | Check database, workspace, and model server                                        |
-| `help`, `version`                       | Usage and version                                                                  |
+| Command                                           | Purpose                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `chat`                                            | Interactive chat with streaming and tool approvals                                 |
+| `ask <text...>`                                   | One task, one answer, then exit                                                    |
+| `models`                                          | List models on the local Ollama server with capabilities                           |
+| `models pull <name>`                              | Download a model after a fit and disk check and your consent (`--yes`)             |
+| `models remove <name>`                            | Remove a model after your confirmation (`--yes`)                                   |
+| `models loaded`                                   | Show models in memory with real memory use                                         |
+| `models load <name>`                              | Load an installed model into memory (`--keep-alive 5m`)                            |
+| `models unload <name>`                            | Remove a model from memory; files stay on disk                                     |
+| `tests [name]`                                    | List detected project test commands; add `--run [--yes] [--timeout ms]` to run one |
+| `git status`                                      | Show changed files in the workspace                                                |
+| `git suggest`                                     | Suggest a commit message from the changed files                                    |
+| `git branch [name]`                               | List branches, or create and switch to a new branch                                |
+| `git switch <name>`                               | Switch to an existing branch                                                       |
+| `git commit -m <msg>`                             | Commit the changed files (never pushes)                                            |
+| `sessions`                                        | List saved conversations                                                           |
+| `memory`                                          | List saved memories (`--category` filters the list)                                |
+| `memory search <text>`                            | Search memories by keyword (add `--semantic` for meaning)                          |
+| `memory index`                                    | Build local embeddings for saved memories (optional)                               |
+| `memory add <text>`                               | Add a memory by hand (`--category`, default `user`)                                |
+| `memory delete <id>`                              | Delete one memory                                                                  |
+| `memory mode [off\|ask\|auto]`                    | Show or set automatic memory extraction                                            |
+| `memory extract [--session id] [--yes]`           | Find memory candidates in a saved session                                          |
+| `skills [list]`, `skills show <name>`             | List skills or show one                                                            |
+| `plugins [list]`                                  | List plugins (`plugin.json` folders) and their state                               |
+| `plugins enable <name>`, `plugins disable <name>` | Turn a plugin's skills, MCP tools, and hooks on or off                             |
+| `backup`                                          | Write a consistent database backup to `~/.kia/backups`                             |
+| `restore <file>`                                  | Restore the database from a backup                                                 |
+| `doctor`                                          | Check database, workspace, and model server                                        |
+| `help`, `version`                                 | Usage and version                                                                  |
 
 ## Options and environment
 
@@ -95,6 +98,25 @@ ollama pull llama3.2:3b
   yourself, for example `ollama pull nomic-embed-text`; Kia.AI never downloads
   it. If the model server is down or the model is missing, the command prints
   the reason and says that keyword search still works.
+
+## Extensions (skills, MCP, hooks, plugins)
+
+- Skills are Markdown files with `name` and `description` front matter in
+  `~/.kia/skills/` or `<workspace>/.kia/skills/`. In chat they go into the
+  system prompt.
+- Plugins are folders with `plugin.json` in `~/.kia/plugins/` or
+  `<workspace>/.kia/plugins/`. They are **disabled by default**. A disabled
+  plugin adds nothing.
+- An enabled plugin can provide `skills/*.md`, MCP servers (`mcp: { name:
+  { command, args, env } }`), and `hooks: [{ event: "pre_tool_use", command,
+  args, timeoutMs }]`.
+- MCP tools appear in chat as `mcp__<server>__<tool>`. Every call goes
+  through the permission mode and the audit log; Suggest denies, Ask and
+  Auto-Edit ask first.
+- `pre_tool_use` hooks run before the approval prompt with the minimal
+  environment plus `KIA_TOOL_NAME`, `KIA_TOOL_ARGS`, `KIA_HOOK_EVENT`, and
+  `KIA_WORKSPACE`. Exit code 0 allows; exit code 2 denies with the first line
+  of stderr as the reason; any other result denies.
 
 ## Safety
 

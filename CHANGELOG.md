@@ -9,6 +9,15 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/extensions`: skills (`SKILL.md` with front matter), plugin discovery
+  (`plugin.json` in `$KIA_HOME/plugins` and `<workspace>/.kia/plugins`),
+  plugins disabled by default with enable/disable settings, `pre_tool_use`
+  hooks (fail-closed), and a minimal stdio MCP client with tools wrapped as
+  `mcp__<server>__<tool>` behind the permission engine and audit log.
+- CLI: `kia skills [list|show <name>]`, `kia plugins [list|enable|disable]`;
+  chat and ask load enabled skills, MCP tools, and hooks.
+- `runProcess` accepts extra environment variables.
+- Phase report `docs/phases/PHASE-8.md`.
 - `@kia/models`: `ModelManager.loaded`, `load`, and `unload` via `/api/ps`
   and `/api/generate` (`keep_alive`), with measured memory use after load.
 - CLI: `kia models loaded`, `kia models load <name> [--keep-alive 5m]`, and

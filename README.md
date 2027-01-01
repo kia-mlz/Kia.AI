@@ -27,23 +27,24 @@ own computer with local open-weight models. No paid API and no account are neede
 
 ## Planned features
 
-| Area                                               | Status                      |
-| -------------------------------------------------- | --------------------------- |
-| Monorepo, strict TypeScript, Bun, tests, lint, CI  | Implemented                 |
-| `@kia/shared` paths and result helpers             | Implemented                 |
-| Model providers (Ollama, fake; OpenAI-compat)      | Ollama and fake implemented |
-| Model manager (fit report, consent pull, remove)   | Implemented                 |
-| Agent runtime with a tool loop                     | Implemented                 |
-| File, search, shell, git tools with permissions    | Implemented                 |
-| SQLite sessions, memory, backup and restore        | Implemented                 |
-| Memory extraction with consent (`kia memory`)      | Implemented                 |
-| Semantic memory search (optional local embeddings) | Implemented                 |
-| CLI app (`kia chat`, `ask`, `models`, `doctor`)    | Implemented                 |
-| Coding workflow (diff preview, tests, git help)    | Implemented                 |
-| Desktop application                                | Planned                     |
-| Skills, MCP, hooks                                 | Planned                     |
-| Image, video, and audio backends                   | Planned                     |
-| Controlled self-evolution                          | Planned                     |
+| Area                                                            | Status                      |
+| --------------------------------------------------------------- | --------------------------- |
+| Monorepo, strict TypeScript, Bun, tests, lint, CI               | Implemented                 |
+| `@kia/shared` paths and result helpers                          | Implemented                 |
+| Model providers (Ollama, fake; OpenAI-compat)                   | Ollama and fake implemented |
+| Model manager (fit report, consent pull, remove)                | Implemented                 |
+| Agent runtime with a tool loop                                  | Implemented                 |
+| File, search, shell, git tools with permissions                 | Implemented                 |
+| SQLite sessions, memory, backup and restore                     | Implemented                 |
+| Memory extraction with consent (`kia memory`)                   | Implemented                 |
+| Semantic memory search (optional local embeddings)              | Implemented                 |
+| Skills, MCP tools, hooks, plugins (`kia skills`, `kia plugins`) | Implemented                 |
+| CLI app (`kia chat`, `ask`, `models`, `doctor`)                 | Implemented                 |
+| Coding workflow (diff preview, tests, git help)                 | Implemented                 |
+| Desktop application                                             | Planned                     |
+| Skills, MCP, hooks                                              | Planned                     |
+| Image, video, and audio backends                                | Planned                     |
+| Controlled self-evolution                                       | Planned                     |
 
 ## Requirements
 

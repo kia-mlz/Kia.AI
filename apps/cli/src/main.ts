@@ -13,6 +13,14 @@ import {
   truncateDiff,
 } from "@kia/coding";
 import {
+  discoverMcpTools,
+  type HookDefinition,
+  loadExtensions,
+  runPreToolUseHooks,
+  setPluginEnabled,
+  skillsPrompt,
+} from "@kia/extensions";
+import {
   getEmbeddingModel,
   getExtractionMode,
   indexMemories,
@@ -46,6 +54,7 @@ import {
   SessionStore,
   SettingsStore,
 } from "@kia/storage";
+import type { KiaTool } from "@kia/tools";
 import { HELP_TEXT, parseArgs } from "./args.ts";
 import { ChatRunner } from "./runner.ts";
 
@@ -127,6 +136,10 @@ async function main(argv: string[]): Promise<number> {
         return runSessions(database);
       case "memory":
         return await runMemoryCommand(database, parsed, provider);
+      case "skills":
+        return await runSkillsCommand(database, options, parsed);
+      case "plugins":
+        return await runPluginsCommand(database, options, parsed);
       case "backup":
         return runBackup(database, settings);
       case "doctor":
@@ -935,6 +948,149 @@ async function runGitCommand(
   return 2;
 }
 
+interface ExtensionContext {
+  systemPrompt?: string;
+  extraTools: KiaTool[];
+  hooks: HookDefinition[];
+}
+
+/** Load enabled plugins: skills go to the system prompt, MCP tools into the registry. */
+async function extensionContext(
+  database: KiaDatabase,
+  workspace: string,
+): Promise<ExtensionContext> {
+  const settings = new SettingsStore(database);
+  const loaded = await loadExtensions({ home: kiaHome(), workspace, settings });
+  for (const error of loaded.errors) line(`[extensions] ${error}`);
+  const mcpTools: KiaTool[] = [];
+  if (Object.keys(loaded.mcpServers).length > 0) {
+    const found = await discoverMcpTools(loaded.mcpServers, { cwd: workspace });
+    for (const error of found.errors) line(`[extensions] ${error}`);
+    mcpTools.push(...found.tools);
+  }
+  if (mcpTools.length > 0) {
+    line(`[extensions] ${mcpTools.length} MCP tool(s) available (each call needs approval).`);
+  }
+  const prompt = skillsPrompt(loaded.skills);
+  return {
+    ...(prompt.length > 0 ? { systemPrompt: prompt } : {}),
+    extraTools: [...CODING_TOOLS, ...mcpTools],
+    hooks: loaded.hooks,
+  };
+}
+
+/** Run pre_tool_use hooks before the normal approval prompt. */
+function gateWithHooks(
+  gate: PermissionGate,
+  hooks: readonly HookDefinition[],
+  workspace: string,
+): PermissionGate {
+  if (hooks.length === 0) return gate;
+  return async (call, reason, signal) => {
+    const decision = await runPreToolUseHooks(hooks, {
+      tool: call.name,
+      args: call.arguments,
+      workspace,
+      signal,
+    });
+    if (!decision.allowed) {
+      line(`[hook denied] ${call.name}: ${decision.reason}`);
+      return "deny";
+    }
+    return gate(call, reason, signal);
+  };
+}
+
+async function runSkillsCommand(
+  database: KiaDatabase,
+  options: ResolvedOptions,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const settings = new SettingsStore(database);
+  const loaded = await loadExtensions({ home: kiaHome(), workspace: options.workspace, settings });
+  for (const error of loaded.errors) line(`[extensions] ${error}`);
+  const sub = parsed.positionals[0] ?? "list";
+  if (sub === "list") {
+    if (loaded.skills.length === 0) {
+      line("No skills found. Add a Markdown skill in ~/.kia/skills or enable a plugin.");
+      return 0;
+    }
+    for (const skill of loaded.skills) {
+      line(`${skill.name}  ${skill.description}  (${skill.path})`);
+    }
+    return 0;
+  }
+  if (sub === "show") {
+    const name = parsed.positionals[1];
+    if (!name) {
+      line("Usage: kia skills show <name>");
+      return 2;
+    }
+    const skill = loaded.skills.find((item) => item.name === name);
+    if (!skill) {
+      line(`Skill not found: ${name}`);
+      return 1;
+    }
+    line(`# ${skill.name}`);
+    line(skill.description);
+    line("");
+    line(skill.body);
+    return 0;
+  }
+  line("Usage: kia skills [list|show <name>]");
+  return 2;
+}
+
+async function runPluginsCommand(
+  database: KiaDatabase,
+  options: ResolvedOptions,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const settings = new SettingsStore(database);
+  const loaded = await loadExtensions({ home: kiaHome(), workspace: options.workspace, settings });
+  for (const error of loaded.errors) line(`[extensions] ${error}`);
+  const sub = parsed.positionals[0] ?? "list";
+  if (sub === "list") {
+    if (loaded.plugins.length === 0) {
+      line(
+        "No plugins found. Add a plugin folder with plugin.json in ~/.kia/plugins or <workspace>/.kia/plugins.",
+      );
+      return 0;
+    }
+    for (const plugin of loaded.plugins) {
+      const enabled = loaded.enabledNames.includes(plugin.name);
+      const counts = `${plugin.skills.length} skill(s), ${Object.keys(plugin.mcpServers).length} MCP server(s), ${plugin.hooks.length} hook(s)`;
+      const version = plugin.version.length > 0 ? ` ${plugin.version}` : "";
+      line(
+        `${enabled ? "enabled " : "disabled"}  ${plugin.name}${version}  (${counts})  ${plugin.dir}`,
+      );
+    }
+    line("");
+    line("Enable a plugin with: kia plugins enable <name>");
+    return 0;
+  }
+  if (sub === "enable" || sub === "disable") {
+    const name = parsed.positionals[1];
+    if (!name) {
+      line(`Usage: kia plugins ${sub} <name>`);
+      return 2;
+    }
+    if (!loaded.plugins.some((plugin) => plugin.name === name)) {
+      line(`Plugin not found: ${name}`);
+      return 1;
+    }
+    setPluginEnabled(settings, name, sub === "enable");
+    line(
+      sub === "enable"
+        ? `Enabled plugin: ${name}. Its skills, MCP servers, and hooks load on the next chat or ask.`
+        : `Disabled plugin: ${name}.`,
+    );
+    return 0;
+  }
+  line("Usage: kia plugins [list|enable <name>|disable <name>]");
+  return 2;
+}
+
 async function runChat(
   database: KiaDatabase,
   provider: ModelProvider,
@@ -947,6 +1103,7 @@ async function runChat(
   });
   try {
     const settings = new SettingsStore(database);
+    const ext = await extensionContext(database, options.workspace);
     let runner = new ChatRunner({
       provider,
       database,
@@ -954,8 +1111,13 @@ async function runChat(
       mode: options.mode,
       model: options.model,
       ...(options.session ? { sessionId: options.session } : {}),
-      permissionGate: makeGate(reader, options.workspace),
-      extraTools: CODING_TOOLS,
+      ...(ext.systemPrompt ? { systemPrompt: ext.systemPrompt } : {}),
+      permissionGate: gateWithHooks(
+        makeGate(reader, options.workspace),
+        ext.hooks,
+        options.workspace,
+      ),
+      extraTools: ext.extraTools,
     });
     line(`Kia.AI ${VERSION} · model: ${runner.currentModel} · mode: ${runner.currentMode}`);
     line(`Workspace: ${options.workspace}`);
@@ -982,8 +1144,13 @@ async function runChat(
           workspace: options.workspace,
           mode: runner.currentMode,
           model: runner.currentModel,
-          permissionGate: makeGate(reader, options.workspace),
-          extraTools: CODING_TOOLS,
+          ...(ext.systemPrompt ? { systemPrompt: ext.systemPrompt } : {}),
+          permissionGate: gateWithHooks(
+            makeGate(reader, options.workspace),
+            ext.hooks,
+            options.workspace,
+          ),
+          extraTools: ext.extraTools,
         });
         line(`New session: ${runner.sessionId}`);
         continue;
@@ -1038,6 +1205,7 @@ async function runAsk(
     terminal: process.stdin.isTTY,
   });
   try {
+    const ext = await extensionContext(database, options.workspace);
     const runner = new ChatRunner({
       provider,
       database,
@@ -1045,8 +1213,13 @@ async function runAsk(
       mode: options.mode,
       model: options.model,
       ...(options.session ? { sessionId: options.session } : {}),
-      permissionGate: makeGate(reader, options.workspace),
-      extraTools: CODING_TOOLS,
+      ...(ext.systemPrompt ? { systemPrompt: ext.systemPrompt } : {}),
+      permissionGate: gateWithHooks(
+        makeGate(reader, options.workspace),
+        ext.hooks,
+        options.workspace,
+      ),
+      extraTools: ext.extraTools,
     });
     const result = await printAnswer(runner, task);
     if (result) await maybeSaveMemories(database, runner.sessionId, task);

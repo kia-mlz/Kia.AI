@@ -8,6 +8,8 @@ export const CLI_COMMANDS = [
   "models",
   "sessions",
   "memory",
+  "skills",
+  "plugins",
   "backup",
   "restore",
   "tests",
@@ -197,6 +199,10 @@ Usage:
   kia memory mode [off|ask|auto]
                                 Show or set automatic memory extraction
   kia memory extract [options]  Find memories in a saved session and save them
+  kia skills [list|show <name>] List available skills or show one
+  kia plugins [list]            List discovered plugins and their state
+  kia plugins enable <name>     Enable a plugin's skills, MCP servers, and hooks
+  kia plugins disable <name>    Disable a plugin
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
   kia tests [name] [options]    List project test commands; --run executes one

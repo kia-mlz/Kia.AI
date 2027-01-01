@@ -8,9 +8,10 @@ Phase 7 done (`@kia/coding`: diff preview, approved file changes, project test
 detection and runs, git branch and commit help; CLI `kia tests` and `kia git`),
 memory extraction done (`@kia/memory`, `kia memory`), optional semantic
 memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
-`kia memory search --semantic`), and model load/unload with measured memory
-done (`kia models loaded|load|unload`). Next: memory-assisted extraction with
-a model, or Phase 8 (skills, MCP, hooks).
+`kia memory search --semantic`), model load/unload with measured memory done
+(`kia models loaded|load|unload`), and Phase 8 done (`@kia/extensions`:
+skills, MCP tools, hooks, disabled-by-default plugins, `kia skills|plugins`).
+Next: Phase 9 (multimodal) or Phase 5 (desktop).
 
 ## Completed
 
@@ -36,14 +37,17 @@ a model, or Phase 8 (skills, MCP, hooks).
 - Model load/unload and measured memory use: `ModelManager.loaded/load/unload`,
   `kia models loaded|load|unload`, `--keep-alive`
   (`docs/phases/MODEL-RUNTIME.md`).
+- Phase 8: `@kia/extensions` with skills, MCP stdio tools, `pre_tool_use`
+  hooks, plugin discovery with explicit enable, and CLI `kia skills` and
+  `kia plugins` (`docs/phases/PHASE-8.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 194 passed, 0 failed (12 files)
-- `bun run build`: 10 packages built
+- `bun test`: 208 passed, 0 failed (13 files)
+- `bun run build`: 11 packages built
 - Schema: latest version 2 (v1 databases migrate in place).
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
   `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
@@ -125,4 +129,4 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 1. Set up a remote mirror when the user has a second repository.
 2. Optional model-assisted memory extraction on top of the rule-based one.
 3. Hybrid ranking (keyword plus semantic score) if wanted.
-4. Phase 8: skills, MCP, hooks, plugin discovery and permissions.
+4. Phase 9: multimodal interfaces and media queue.

@@ -27,7 +27,8 @@
       "@kia/storage": ["./packages/storage/src/index.ts"],
       "@kia/models": ["./packages/models/src/index.ts"],
       "@kia/coding": ["./packages/coding/src/index.ts"],
-      "@kia/memory": ["./packages/memory/src/index.ts"]
+      "@kia/memory": ["./packages/memory/src/index.ts"],
+      "@kia/extensions": ["./packages/extensions/src/index.ts"]
     }
   }
 }
