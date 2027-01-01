@@ -40,6 +40,11 @@ screen has a **حساب ابری Kia.AI** card:
 - List, create, and revoke API keys for scripts and the CLI
   (`GET /api/account/keys`, `POST /api/account/keys`, `DELETE /api/account/keys/<id>`).
   The new key is shown once and is not stored by the desktop server.
+- Resend the verification email when the address is not verified yet
+  (`POST /api/account/verify/request`).
+- Ask for a password reset link from the sign-in form
+  (`POST /api/account/password/forgot`). The answer is the same for known and
+  unknown emails.
 - Sign out (`POST /api/account/logout`).
 
 After sign-in, the local server calls the cloud API with the account access

@@ -296,3 +296,17 @@ export function createApiKey(label: string): Promise<{
 export function revokeApiKey(id: string): Promise<{ ok: boolean; revoked: boolean }> {
   return request(`/api/account/keys/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+export function requestVerifyEmail(email: string): Promise<{ ok: boolean }> {
+  return request("/api/account/verify/request", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function requestPasswordReset(email: string): Promise<{ ok: boolean }> {
+  return request("/api/account/password/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}

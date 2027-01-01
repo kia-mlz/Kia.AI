@@ -51,6 +51,11 @@ The project uses [Semantic Versioning](https://semver.org/).
   `DELETE /v1/auth/keys/<id>` (sign-in session only; API keys and platform
   keys get `403 forbidden`), desktop `/api/account/keys` routes, and the API
   key section in the account card (list, create with one-time reveal, revoke).
+- Gateway email link pages: `GET/POST /verify-email` and `GET/POST
+  /reset-password` (plain HTML forms, no scripts, strict CSP, `no-store`,
+  escaped output, token pattern check) so verification and reset links work
+  end to end. Desktop account card: resend verification email and forgot
+  password buttons (`/api/account/verify/request`, `/api/account/password/forgot`).
 - `@kia/providers`: `CloudProvider` and contract `v1` (`/v1/health`,
   `/v1/models`, `/v1/chat/stream` SSE, `/v1/embeddings`) with normalized errors
   `unauthorized` and `quota_exceeded`, cancellation, and request IDs.

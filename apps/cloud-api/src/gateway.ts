@@ -8,6 +8,7 @@ import type {
 } from "@kia/providers";
 import type { AuthStore, AuthUser, IssuedSession, UsageStore } from "@kia/storage";
 import type { Mailer } from "./mail.ts";
+import { isPlausibleToken, messagePage, resetPasswordPage, verifyEmailPage } from "./pages.ts";
 
 /**
  * Kia.AI cloud API gateway, contract `v1`.
@@ -642,6 +643,130 @@ export function createGateway(options: GatewayOptions): Gateway {
     return options.auth.authenticateAccessToken(token) ?? options.auth.authenticateApiKey(token);
   }
 
+  async function readForm(
+    request: Request,
+  ): Promise<{ ok: true; form: URLSearchParams } | { ok: false }> {
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declared) && declared > maxBodyBytes) return { ok: false };
+    let body: string;
+    try {
+      body = await request.text();
+    } catch {
+      return { ok: false };
+    }
+    if (body.length > maxBodyBytes) return { ok: false };
+    return { ok: true, form: new URLSearchParams(body) };
+  }
+
+  async function handleEmailPage(
+    path: "/verify-email" | "/reset-password",
+    request: Request,
+    url: URL,
+    requestId: string,
+  ): Promise<Response> {
+    if (!options.auth) {
+      return withRequestId(
+        htmlResponse(503, messagePage("حساب‌ها فعال نیستند", "این درگاه هنوز حساب کاربری ندارد.")),
+        requestId,
+      );
+    }
+    const verify = path === "/verify-email";
+    if (request.method === "GET") {
+      const token = url.searchParams.get("token") ?? "";
+      if (!isPlausibleToken(token)) {
+        return withRequestId(
+          htmlResponse(
+            400,
+            messagePage(
+              "لینک نامعتبر",
+              verify ? "این لینک تأیید معتبر نیست." : "این لینک بازیابی رمز معتبر نیست.",
+            ),
+          ),
+          requestId,
+        );
+      }
+      return withRequestId(
+        htmlResponse(200, verify ? verifyEmailPage(token) : resetPasswordPage(token)),
+        requestId,
+      );
+    }
+    if (request.method !== "POST") {
+      return withRequestId(
+        htmlResponse(405, messagePage("روش نادرست", "این نشانی فقط GET و POST را می‌پذیرد.")),
+        requestId,
+      );
+    }
+    const parsed = await readForm(request);
+    if (!parsed.ok) {
+      return withRequestId(
+        htmlResponse(413, messagePage("درخواست بزرگ", "حجم درخواست زیاد است.")),
+        requestId,
+      );
+    }
+    const token = parsed.form.get("token") ?? "";
+    if (!isPlausibleToken(token)) {
+      return withRequestId(
+        htmlResponse(400, messagePage("لینک نامعتبر", "این لینک معتبر نیست.")),
+        requestId,
+      );
+    }
+    if (verify) {
+      const result = options.auth.verifyEmail(token);
+      if (!result.ok) {
+        return withRequestId(
+          htmlResponse(
+            400,
+            messagePage(
+              "تأیید نشد",
+              result.error === "expired"
+                ? "این لینک منقضی شده است. لینک تازه بگیر."
+                : "این لینک معتبر نیست یا قبلاً استفاده شده است.",
+            ),
+          ),
+          requestId,
+        );
+      }
+      return withRequestId(
+        htmlResponse(
+          200,
+          messagePage(
+            "ایمیل تأیید شد",
+            "نشانی ایمیل حساب Kia.AI تأیید شد. می‌توانی به برنامه برگردی.",
+          ),
+        ),
+        requestId,
+      );
+    }
+    const password = parsed.form.get("password") ?? "";
+    const confirm = parsed.form.get("confirm") ?? "";
+    if (password !== confirm) {
+      return withRequestId(
+        htmlResponse(400, messagePage("رمز عوض نشد", "دو رمز با هم یکسان نیستند.")),
+        requestId,
+      );
+    }
+    const result = await options.auth.resetPassword(token, password);
+    if (!result.ok) {
+      const message =
+        result.error === "weak_password"
+          ? "رمز باید دست‌کم ۸ نویسه باشد."
+          : result.error === "expired"
+            ? "این لینک منقضی شده است. لینک تازه بگیر."
+            : "این لینک معتبر نیست یا قبلاً استفاده شده است.";
+      return withRequestId(htmlResponse(400, messagePage("رمز عوض نشد", message)), requestId);
+    }
+    return withRequestId(
+      htmlResponse(
+        200,
+        messagePage(
+          "رمز عوض شد",
+          "رمز عبور تازه ذخیره شد. همهٔ دستگاه‌ها از حساب خارج شدند. حالا با رمز تازه وارد شو.",
+        ),
+      ),
+      requestId,
+    );
+  }
+
   async function handleLogin(request: Request, requestId: string): Promise<Response> {
     if (!options.auth) {
       return withRequestId(
@@ -880,6 +1005,10 @@ export function createGateway(options: GatewayOptions): Gateway {
         );
       }
 
+      if (path === "/verify-email" || path === "/reset-password") {
+        return handleEmailPage(path, request, url, requestId);
+      }
+
       if (request.method === "POST" && path === "/v1/auth/login") {
         return handleLogin(request, requestId);
       }
@@ -1018,6 +1147,22 @@ function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
+/** HTML page response for email links. No scripts run on these pages. */
+function htmlResponse(status: number, html: string): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "content-security-policy":
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+    },
   });
 }
 

@@ -271,6 +271,18 @@ export class CloudSession {
     return data.revoked === true;
   }
 
+  /** Ask the gateway to email a verification link. Works without a session. */
+  async requestEmailVerification(email: string): Promise<void> {
+    const result = await this.request("POST", "/v1/auth/verify/request", { body: { email } });
+    if (result.status < 200 || result.status >= 300) throw errorFrom(result);
+  }
+
+  /** Ask the gateway to email a password reset link. Works without a session. */
+  async requestPasswordReset(email: string): Promise<void> {
+    const result = await this.request("POST", "/v1/auth/password/forgot", { body: { email } });
+    if (result.status < 200 || result.status >= 300) throw errorFrom(result);
+  }
+
   private async refresh(): Promise<boolean> {
     if (this.refreshing) return this.refreshing;
     const current = this.tokens;

@@ -8,8 +8,8 @@ Updated: 2027-01-01 (V4 cloud-first change set; adds the gateway, accounts, and 
 | ------------------- | ----------------------------------------------- |
 | `bun install`       | ok, 77 packages                                 |
 | `bun run typecheck` | pass                                            |
-| `bun run lint`      | pass, 197 files                                 |
-| `bun test`          | 274 pass, 0 fail, 1509 expect() calls, 24 files |
+| `bun run lint`      | pass, 199 files                                 |
+| `bun test`          | 280 pass, 0 fail, 1549 expect() calls, 25 files |
 | `bun run build`     | pass, packages plus Vite desktop bundle built   |
 
 Test counts changed from the previous record (250 pass, 19 files): the
@@ -20,7 +20,19 @@ tests; `packages/storage/test/auth.test.ts` adds 6 AuthStore tests and
 The email verification and password reset change set adds 2 AuthStore tests
 and 4 gateway tests. The desktop cloud account change set adds 4 tests in
 `apps/desktop/test/cloud-session.test.ts`, plus 2 gateway and 1 desktop test for
-self-service API keys (274 pass, 1509 expect() calls, 24 files).
+self-service API keys, and 5 page tests plus 1 desktop test for the email link
+pages and the resend/forgot buttons (280 pass, 1549 expect() calls, 25 files).
+
+## Email link page tests (`apps/cloud-api/test/pages.test.ts`)
+
+Covered: the verify page is HTML with `no-store`, `DENY` framing, and a
+`default-src 'none'` CSP and holds the token in a hidden form field; a missing
+or `<script>` token gives an error page and the script text is never in the
+HTML; the verify form confirms once (second submit 400); the reset form checks
+the two passwords and the length without using the token, then sets the new
+password and refuses reuse; pages give 503 without an account store and 405
+for other methods. Real HTTP smoke of the links, forms, and the security
+headers also passed.
 
 ## Desktop cloud account tests (`apps/desktop/test/cloud-session.test.ts`)
 

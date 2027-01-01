@@ -55,6 +55,7 @@ Done:
 - [x] Email verification and password reset (schema v7): hashed single-use tokens, 24-hour verify link, 30-minute reset link, reset ends all device sessions, 3 requests per email per 15 minutes, `DevMailer` prints links in development; `/v1/auth/verify/*` and `/v1/auth/password/*`
 - [x] Desktop cloud account: Settings sign-in card, account state, device session list and revoke, sign-out; local API `/api/account*`; session token replaces the static API key; tokens in memory only (OS keychain pending)
 - [x] Self-service API keys: gateway `/v1/auth/keys` list/create and `DELETE /v1/auth/keys/<id>` (sign-in session only), desktop `/api/account/keys*`, API key section in the account card with one-time reveal
+- [x] Email link pages served by the gateway (`/verify-email`, `/reset-password`, plain HTML forms, no scripts, CSP) and desktop buttons to resend verification and request a password reset
 
 Open (need user approval or resources):
 

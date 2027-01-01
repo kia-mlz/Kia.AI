@@ -655,6 +655,25 @@ const server = Bun.serve({
           return accountError(cause);
         }
       }
+      if (
+        request.method === "POST" &&
+        (path === "/api/account/verify/request" || path === "/api/account/password/forgot")
+      ) {
+        if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
+        const body = (await request.json().catch(() => ({}))) as { email?: unknown };
+        const email = typeof body.email === "string" ? body.email.trim() : "";
+        if (email.length === 0) return json({ error: "ایمیل لازم است." }, 400);
+        try {
+          if (path === "/api/account/verify/request") {
+            await cloudSession.requestEmailVerification(email);
+          } else {
+            await cloudSession.requestPasswordReset(email);
+          }
+          return json({ ok: true });
+        } catch (cause) {
+          return accountError(cause);
+        }
+      }
       if (request.method === "GET" && path === "/api/account/keys") {
         if (!cloudSession) return json({ error: "حالت ابری فعال نیست." }, 400);
         try {

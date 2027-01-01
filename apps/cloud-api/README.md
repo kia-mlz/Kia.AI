@@ -62,6 +62,10 @@ The echo backend answers inside `[dev-echo]` and says that no model is running.
 | `GET /v1/auth/keys`             | yes  | List the signed-in account's API keys (metadata only, never the key)                                            |
 | `POST /v1/auth/keys`            | yes  | `{ label? }` creates an API key (`kia_...`); the raw key is returned once                                       |
 | `DELETE /v1/auth/keys/<id>`     | yes  | Revoke one API key of the signed-in account                                                                     |
+| `GET /verify-email?token=...`   | no   | HTML page with a confirm button for the email link                                                              |
+| `POST /verify-email`            | no   | Form submit of that page (URL-encoded `token`); confirms the email or shows an error page                       |
+| `GET /reset-password?token=...` | no   | HTML form for a new password                                                                                    |
+| `POST /reset-password`          | no   | Form submit (`token`, `password`, `confirm`); sets the new password or shows an error page                      |
 
 Bearer tokens can be: a platform key from `KIA_CLOUD_KEYS` (development), an
 account API key (`kia_...`), or a session access token (`kat_...`).
@@ -126,6 +130,14 @@ Sign-in and session rules:
 - Delivery uses `DevMailer` (development): it prints `[dev-mail] ...` to the
   server log and keeps the message in memory. No email leaves the machine. A
   real email provider needs approval and credentials first.
+- The links point to `/verify-email?token=...` and `/reset-password?token=...`
+  under `KIA_CLOUD_PUBLIC_URL`. The gateway serves these two pages itself as
+  plain HTML forms (no script runs in the browser); a form post shows a
+  Persian result page. Responses send `cache-control: no-store`,
+  `referrer-policy: no-referrer`, `x-frame-options: DENY`, and a
+  `content-security-policy` of `default-src 'none'` with inline styles and
+  `form-action 'self'` only. Tokens must match `[A-Za-z0-9_-]{16,200}`;
+  anything else gets an error page and is never placed in the HTML.
 - Sign-in does not require a verified email in this development server.
   `/v1/auth/me` and the login response include `emailVerified`.
 

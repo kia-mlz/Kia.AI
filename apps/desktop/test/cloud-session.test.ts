@@ -168,4 +168,15 @@ describe("desktop cloud session", () => {
     expect(afterRevoke.status).toBe(401);
     expect(await session.revokeApiKey("missing-key")).toBe(false);
   });
+
+  test("requests verification and password reset links without a session", async () => {
+    const { session } = await setup();
+    await session.requestEmailVerification("ali@example.com");
+    await session.requestEmailVerification("nobody@example.com");
+    await session.requestPasswordReset("nobody@example.com");
+    await session.requestPasswordReset("ali@example.com");
+    await session.requestPasswordReset("ali@example.com");
+    // Three link requests per email per 15 minutes, shared by both kinds.
+    await expectAccountError(session.requestEmailVerification("ali@example.com"), "rate_limited");
+  });
 });

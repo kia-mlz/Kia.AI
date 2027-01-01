@@ -49,6 +49,12 @@ Done in this change set:
   `DELETE /v1/auth/keys/<id>` (sign-in session only; an API key or platform
   key gets 403 `forbidden`), desktop API `/api/account/keys*`, and the API key
   section in the account card (list, create with one-time reveal, revoke).
+- Email link pages served by the gateway (`apps/cloud-api/src/pages.ts`):
+  `GET/POST /verify-email` and `GET/POST /reset-password` as plain HTML forms
+  (no scripts), strict CSP, `no-store`, `no-referrer`, `DENY` framing, token
+  pattern check, escaped output. Desktop account card: «ارسال لینک تأیید ایمیل»
+  button and «رمز عبور را فراموش کردی؟» in the sign-in form
+  (`/api/account/verify/request`, `/api/account/password/forgot`).
 
 Previous local-first work (kept): agent runtime, permissions, tools, coding
 workflow, SQLite storage, memory extraction, semantic search, skills/MCP/hooks/
@@ -59,8 +65,8 @@ desktop UI (React + Vite) with a local Bun API server.
 ## Verified checks (macOS arm64, Bun 1.5.0)
 
 - `bun run typecheck`: pass
-- `bun run lint`: pass (197 files)
-- `bun test`: **274 pass, 0 fail** (24 files)
+- `bun run lint`: pass (199 files)
+- `bun test`: **280 pass, 0 fail** (25 files)
 - `bun run build`: pass (packages plus Vite desktop bundle built)
 - Cloud path smoke with no server (`KIA_CLOUD_API_URL=http://127.0.0.1:9`):
   `kia doctor` prints `[fail] Cloud API: Could not reach the Kia.AI cloud API...`;
@@ -85,8 +91,15 @@ desktop UI (React + Vite) with a local Bun API server.
   key `laptop-cli` returns `kia_...`; list hides the raw key; the key works on
   gateway `/v1/models` (200); revoke gives `revoked: true`; the revoked key
   gets 401.
-- The desktop account card (sessions and API key sections) was not viewed in a
-  browser preview.
+- Email link page smoke over real HTTP (dev gateway): verify request and
+  forgot return `{ ok: true }`; the links in the dev mail log return 200
+  `text/html` with `cache-control: no-store` and the strict CSP; the verify
+  form gives 200, a second submit gives 400; the reset page gives 200; a
+  password mismatch gives 400; a correct reset gives 200; login with the new
+  password gives 200 and with the old password 401; a `<script>` token gives
+  400 and the script text is not in the page.
+- The desktop account card (sessions, API key section, verification and reset
+  buttons) was not viewed in a browser preview.
 
 ## Known bugs and gaps
 

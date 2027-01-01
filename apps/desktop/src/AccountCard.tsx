@@ -9,6 +9,8 @@ import {
   getApiKeys,
   loginAccount,
   logoutAccount,
+  requestPasswordReset,
+  requestVerifyEmail,
   revokeAccountSession,
   revokeApiKey,
 } from "./api.ts";
@@ -31,6 +33,7 @@ export function AccountCard({ apiDown }: AccountCardProps) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const loadSessions = useCallback(async () => {
     try {
@@ -74,6 +77,7 @@ export function AccountCard({ apiDown }: AccountCardProps) {
   async function signIn() {
     if (busy) return;
     setError("");
+    setNotice("");
     setBusy(true);
     try {
       await loginAccount({ email, password });
@@ -86,9 +90,40 @@ export function AccountCard({ apiDown }: AccountCardProps) {
     }
   }
 
+  async function forgotPassword() {
+    if (busy || email.trim().length === 0) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await requestPasswordReset(email.trim());
+      setNotice("اگر این ایمیل حسابی داشته باشد، لینک بازیابی رمز فرستاده شد.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "درخواست بازیابی رمز انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendVerification() {
+    if (busy || !user) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await requestVerifyEmail(user.email);
+      setNotice("لینک تأیید ایمیل فرستاده شد. صندوق ایمیل را ببین.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ارسال لینک تأیید انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     if (busy) return;
     setError("");
+    setNotice("");
     setBusy(true);
     try {
       await logoutAccount();
@@ -201,6 +236,14 @@ export function AccountCard({ apiDown }: AccountCardProps) {
             >
               {busy ? "در حال ورود…" : "ورود"}
             </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => void forgotPassword()}
+              disabled={busy || email.trim().length === 0}
+            >
+              رمز عبور را فراموش کردی؟
+            </button>
           </div>
           <p className="hint">
             نشست فقط در حافظه سرور محلی می‌ماند و با بستن آن پاک می‌شود. رمز عبور روی این رایانه ذخیره
@@ -221,6 +264,16 @@ export function AccountCard({ apiDown }: AccountCardProps) {
               <span className={`badge ${user.emailVerified ? "badge-ok" : "badge-warn"}`}>
                 {user.emailVerified ? "تأییدشده" : "تأییدنشده"}
               </span>
+              {!user.emailVerified && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => void sendVerification()}
+                  disabled={busy}
+                >
+                  ارسال لینک تأیید ایمیل
+                </button>
+              )}
             </dd>
             <dt>سرور ابری</dt>
             <dd dir="ltr">{account.cloud.url ?? "—"}</dd>
@@ -345,6 +398,7 @@ export function AccountCard({ apiDown }: AccountCardProps) {
         </>
       )}
 
+      {notice.length > 0 && <p className="hint">{notice}</p>}
       {error.length > 0 && <p className="hint hint-error">{error}</p>}
     </div>
   );
