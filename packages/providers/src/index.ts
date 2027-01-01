@@ -1,3 +1,8 @@
+export {
+  CLOUD_API_VERSION,
+  CloudProvider,
+  type CloudProviderOptions,
+} from "./cloud.ts";
 export { ProviderError, type ProviderErrorCode, toProviderError } from "./errors.ts";
 export {
   type FakeAnswer,
@@ -6,7 +11,6 @@ export {
   fakeHashedVector,
   fakeToolSpec,
 } from "./fake.ts";
-export { OllamaProvider, type OllamaProviderOptions } from "./ollama.ts";
 export {
   type ChatMessage,
   type ChatRequest,

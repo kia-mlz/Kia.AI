@@ -6,7 +6,7 @@ Updated: 2027-01-01
 
 - [x] Phase 1 foundation and docs
 - [x] `.github/workflows/ci.yml` (was claimed in Phase 1 report, absent from the archive)
-- [x] `@kia/providers`: interface, errors, `FakeProvider`, `OllamaProvider`
+- [x] `@kia/providers`: interface, errors, `FakeProvider`, `CloudProvider` (contract `v1`); `OllamaProvider` removed in V4
 - [x] `@kia/agent-runtime`: state machine, loop, limits, retries, cancellation, permission gate
 - [x] `@kia/permissions`: modes, workspace boundary, command policy, audit logs
 - [x] `@kia/tools`: 11 tools and `ToolRegistry`
@@ -39,3 +39,30 @@ Updated: 2027-01-01
 - Tauri desktop shell and macOS packaging: need Rust and Apple Developer resources for notarization.
 - Exact logo and type rules: need the original Brand Book file at full resolution (the delivered image is 256 × 1600).
 - [ ] Remote GitHub mirror to a second repository (needs a destination and a token)
+
+## V4 cloud-first (updated 2027-01-01)
+
+Done:
+
+- [x] Phase 0 audit: `docs/PHASE-0-AUDIT-CLOUD.md` (repo, GitHub capability, Ollama removal map, dependency map, costs, gaps)
+- [x] Cloud `ModelProvider`/`EmbeddingProvider` adapter (`CloudProvider`) + tests
+- [x] Cloud API gateway development server (`apps/cloud-api`, contract `v1`): API keys, tenant scope, rate limits, monthly token quota, SSE chat stream, embeddings, usage events
+- [x] Storage schema v5: `usage_events` + `UsageStore`
+- [x] Accounts and sessions (schema v6): Argon2id passwords, hashed API keys, short-lived access tokens, rotating refresh tokens, per-device session list/revoke, admin CLI, `/v1/auth/*` endpoints
+- [x] Ollama removed from code, tests, config, help, docs, site
+- [x] CLI and desktop API select cloud when `KIA_CLOUD_API_URL` is set; local engine is development fallback
+- [x] Architecture docs: `CLOUD_ARCHITECTURE.md`, `ARCHITECTURE_DECISIONS.md`, `INFERENCE_AND_MODEL_SERVING.md`, `CLOUD_COST_MODEL.md`, `SECURITY_BOUNDARIES.md`, `DATA_FLOW.md`
+
+Open (need user approval or resources):
+
+- [ ] Cloud account, region, credentials, monthly ceiling
+- [ ] Phase 1 (rest): email verification and password reset, TLS/reverse proxy, Postgres + pgvector, object store, queue, CI/CD environments
+- [ ] Phase 2: remote inference deployment, inference gateway, model registry; first real remote answer on macOS and Windows clients
+- [ ] Phase 3: cloud embeddings and hybrid retrieval with citations
+- [ ] Phase 4: GitHub App connection, repository selection, incremental indexing
+- [ ] Phase 5: web/feed connectors with cloud scheduler and consent registry
+- [ ] Phase 6: memory consolidation, skill synthesis, routing evaluation
+- [ ] Phase 7: governed remote LoRA/QLoRA pipeline
+- [ ] Phase 8: Tauri shell for macOS and Windows, streaming, approval dialogs
+- [ ] Phase 9: security review, cost caps, signing, release
+- [ ] Official KiaDot brand assets

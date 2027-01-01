@@ -1,84 +1,73 @@
 # Kia.AI
 
-Kia.AI is a local-first AI agent and personal assistant platform. It runs on your
-own computer with local open-weight models. No paid API and no account are needed.
+Kia.AI is a cloud-first AI agent and personal assistant platform with desktop
+clients for macOS and Windows. The AI runs on remote cloud infrastructure; the
+desktop app and CLI are interfaces. Ollama is not used.
 
-> **Status: early development (Phases 0–4, 6–9 complete; Phase 5 partial).**
-> There is a working command line app with a **built-in local LLM engine**
-> (llama.cpp + GGUF models, no Ollama needed), streaming chat, an agent loop,
-> workspace tools with permission modes, SQLite history, memory records,
-> local embeddings, and continuous learning from project folders, GitHub
-> repositories, and web pages (recall into chat, automatic loop, JSONL
-> export), plus an optional manual MLX fine-tuning path (`kia train`) that
-> turns that export into real weight updates. A KiaDot desktop UI (React + Vite) and a local API server live in
-> `apps/desktop`. See [docs/ROADMAP.md](docs/ROADMAP.md) and
-> [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md).
+> **Status: cloud foundation started (V4).** The repository holds a Bun/TypeScript
+> monorepo with a cloud API adapter (`CloudProvider`), the agent runtime, tools
+> and permissions, SQLite local state, memory, continuous learning, a React +
+> Vite desktop UI, and a CLI. The cloud services (API gateway, remote inference,
+> PostgreSQL/pgvector, object store, workers) are **designed but not built yet**;
+> they need an approved cloud account and budget. Until `KIA_CLOUD_API_URL` is
+> set, the CLI and desktop API fall back to a local development engine
+> (llama.cpp). See [docs/PHASE-0-AUDIT-CLOUD.md](docs/PHASE-0-AUDIT-CLOUD.md)
+> and [docs/CLOUD_ARCHITECTURE.md](docs/CLOUD_ARCHITECTURE.md).
 
 ## Principles
 
-- **Local-first.** Text and code run on local models through Kia's built-in
-  engine (llama.cpp). No Ollama or paid API is needed. The internet is
-  optional; learning uses it only for sources you add and confirm.
-- **Independent.** The agent core does not depend on a UI, a model provider, or
-  a media backend. Every dependency sits behind a typed interface.
-- **Safe by default.** Write, execute, and generate actions need permission or
-  quota. Every action is logged.
-- **Built for modest hardware.** The primary target is an Apple Silicon Mac with
-  16 GB of memory. Optional features fail with a clear message, not a crash.
-- **Small MVP first.** A small, working system comes before a wide, unfinished one.
+- **Cloud-first.** Model inference, embeddings, indexing, and approved training
+  run on remote cloud infrastructure. End-user computers are clients, not the
+  default AI compute host.
+- **No Ollama.** Ollama code, configuration, and instructions were removed.
+- **GitHub is the control plane.** Source, workflows, CI/CD, model manifests,
+  and audit history live in GitHub. Persistent services run on cloud compute;
+  a GitHub Actions job is never a permanent API host.
+- **Safe by default.** The model proposes tool calls; Kia.AI validates and
+  authorizes them. Every action is logged.
+- **Honest labels.** Retrieval, memory, skills, and fine-tuning are different
+  things and are described as such.
 
-## Planned features
+## Architecture
 
-| Area                                                            | Status                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------ |
-| Monorepo, strict TypeScript, Bun, tests, lint, CI               | Implemented                                                  |
-| `@kia/shared` paths and result helpers                          | Implemented                                                  |
-| Built-in local LLM engine (llama.cpp runtime, GGUF models)      | Implemented (`kia engine`, no Ollama needed)                 |
-| Model providers (native, Ollama optional, fake)                 | Implemented                                                  |
-| Continuous learning (project/GitHub/web knowledge, recall loop) | Implemented (`kia learn`; weights not auto-trained)          |
-| Optional MLX fine-tuning (`kia train`, Apple Silicon)           | Implemented (manual; `docs/phases/MLX-FINETUNE.md`)          |
-| Model manager (fit report, consent pull, remove)                | Implemented                                                  |
-| Agent runtime with a tool loop                                  | Implemented                                                  |
-| File, search, shell, git tools with permissions                 | Implemented                                                  |
-| SQLite sessions, memory, backup and restore                     | Implemented                                                  |
-| Memory extraction with consent (`kia memory`)                   | Implemented                                                  |
-| Semantic memory search (optional local embeddings)              | Implemented                                                  |
-| Skills, MCP tools, hooks, plugins (`kia skills`, `kia plugins`) | Implemented                                                  |
-| CLI app (`kia chat`, `ask`, `models`, `doctor`)                 | Implemented                                                  |
-| Coding workflow (diff preview, tests, git help)                 | Implemented                                                  |
-| Desktop UI (React + Vite, KiaDot tokens, `apps/desktop`)        | Partial (Tauri shell pending Rust)                           |
-| Image, audio, and video interfaces, media queue (`kia media`)   | Implemented (fake and unavailable backends; no real backend) |
-| Controlled self-evolution                                       | Planned                                                      |
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layer model,
+[docs/CLOUD_ARCHITECTURE.md](docs/CLOUD_ARCHITECTURE.md) for the cloud
+services, [docs/INFERENCE_AND_MODEL_SERVING.md](docs/INFERENCE_AND_MODEL_SERVING.md)
+for the inference contract, and [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md)
+for the decisions (ADR-001 … ADR-009).
 
-## Requirements
+## What exists today
 
-- [Bun](https://bun.sh) 1.3 or newer
-- macOS, Linux, or Windows
-- For local models: no extra app needed. Kia's built-in engine downloads
-  llama.cpp and a GGUF model on request (`kia engine install --yes`,
-  `kia models pull qwen2.5-3b-instruct --yes`). Ollama is optional.
+| Area                                                                     | Status                                                   |
+| ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `@kia/providers`: `CloudProvider`, `FakeProvider`, typed `ModelProvider` | Implemented; cloud adapter tested with fetch stubs only  |
+| Cloud API gateway (`apps/cloud-api`, contract `v1`)                      | Development server: auth, tenants, limits, usage events  |
+| Remote inference service, cloud embeddings, PostgreSQL/pgvector          | **Not built** (blocked on cloud account)                 |
+| `@kia/engine`: local llama.cpp engine                                    | Development / offline mode                               |
+| CLI (`apps/cli`)                                                         | Implemented; cloud or local backend                      |
+| Desktop UI (`apps/desktop`, React + Vite) and local API                  | Partial; Tauri shell, streaming, approval dialog pending |
+| Agent runtime, permissions, tools, coding workflow                       | Implemented                                              |
+| SQLite storage, memory, semantic search, backup/restore                  | Implemented (local state)                                |
+| Continuous learning (project/GitHub/web sources, recall)                 | Implemented locally; cloud ingestion not built           |
+| Skills, MCP tools, hooks, plugins                                        | Implemented                                              |
+| Optional MLX fine-tuning (`kia train`, Apple Silicon)                    | Manual local experiment, not the product training path   |
+| Media interfaces and queue                                               | Interfaces + fake/unavailable backends                   |
 
 ## Quick start (CLI)
 
 ```bash
 bun install
-bun apps/cli/src/main.ts engine install --yes # one time: llama.cpp runtime (~18 MB)
-bun apps/cli/src/main.ts models pull qwen2.5-3b-instruct --yes  # one time: 3B GGUF model
-bun apps/cli/src/main.ts models pull nomic-embed-text-v1.5 --yes  # optional: embeddings
-bun apps/cli/src/main.ts doctor               # check database, workspace, engine
-bun apps/cli/src/main.ts chat --workspace .   # start a chat
 
-# Continuous learning
-bun apps/cli/src/main.ts learn add project .
-bun apps/cli/src/main.ts learn sync --yes
-bun apps/cli/src/main.ts learn auto on
-bun apps/cli/src/main.ts learn daemon
+# Cloud backend (product path)
+export KIA_CLOUD_API_URL=https://api.kia.ai
+export KIA_CLOUD_API_KEY=<your key>
+bun apps/cli/src/main.ts doctor
+bun apps/cli/src/main.ts chat --workspace .
 
-# Optional fine-tuning on Apple Silicon (manual, large downloads)
-bun apps/cli/src/main.ts learn export data.jsonl
-bun apps/cli/src/main.ts train setup --yes
-bun apps/cli/src/main.ts train start data.jsonl --yes --iters 300
-bun apps/cli/src/main.ts train fuse <run-id> --install
+# Local development backend (no cloud account)
+bun apps/cli/src/main.ts engine install --yes
+bun apps/cli/src/main.ts models pull qwen2.5-3b-instruct --yes
+bun apps/cli/src/main.ts chat --workspace .
 ```
 
 See [apps/cli/README.md](apps/cli/README.md) for all commands.
@@ -92,23 +81,16 @@ bun install
 bun run check   # typecheck + lint + test + build
 ```
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for details.
-
-## Local mirror (macOS)
-
-`bun run mirror` keeps a bare copy of the repository at
-`~/.kia/mirror/Kia.AI.git`. On macOS a LaunchAgent
-(`com.kiadot.kia-mirror`) runs the same script every five minutes and at login.
-See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for setup and removal.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Repository layout
 
 ```text
 Kia.AI/
-├── apps/            # Desktop and other user-facing applications
+├── apps/            # CLI, desktop, cloud API gateway (dev)
 ├── packages/        # Reusable libraries (one responsibility per package)
-├── docs/            # Architecture, roadmap, phase reports, guides
-├── .github/         # CI workflows
+├── docs/            # Architecture, audits, ADRs, phase reports
+├── .github/         # CI and Pages workflows
 └── package.json     # Workspace root
 ```
 

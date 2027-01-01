@@ -7,20 +7,17 @@ a specific provider, or the tools package.
 
 ```ts
 import { AgentRuntime } from "@kia/agent-runtime";
-import { OllamaProvider } from "@kia/providers";
+import { CloudProvider } from "@kia/providers";
 
 const runtime = new AgentRuntime({
-  provider: new OllamaProvider(),
+  provider: new CloudProvider({ baseUrl: "https://api.kia.ai", apiKey }),
   tools, // anything with specs() and execute()
   permissionGate: async (call, reason) => askUser(call, reason), // optional
 });
 
-const result = await runtime.run(
-  { task: "Summarize README.md", model: "qwen2.5-coder:7b" },
-  (event) => {
-    if (event.type === "text") process.stdout.write(event.delta);
-  },
-);
+const result = await runtime.run({ task: "Summarize README.md", model: "kia-chat" }, (event) => {
+  if (event.type === "text") process.stdout.write(event.delta);
+});
 ```
 
 ## States

@@ -1,0 +1,110 @@
+# @kia/cloud-api
+
+Kia.AI cloud API gateway, contract `v1`. This is the first part of the cloud
+backend foundation. It runs on Bun as a **development server**: it handles
+authentication by API key, tenant scope, rate limits, monthly token quota,
+request validation, the SSE chat stream, embeddings, and usage events.
+
+It is **not** a production GPU service. The inference backend is either a
+clearly marked echo (`KIA_CLOUD_BACKEND=dev-echo`, the default) or the local
+llama.cpp development engine (`KIA_CLOUD_BACKEND=native`). A real cloud model
+worker needs an approved GPU and budget first.
+
+## Run
+
+```bash
+KIA_CLOUD_KEYS=devkey:dev KIA_HOME=/tmp/kia-cloud \
+  bun apps/cloud-api/src/main.ts
+```
+
+Then point a client at it:
+
+```bash
+KIA_CLOUD_API_URL=http://127.0.0.1:8790 KIA_CLOUD_API_KEY=devkey \
+  bun apps/cli/src/main.ts doctor
+KIA_CLOUD_API_URL=http://127.0.0.1:8790 KIA_CLOUD_API_KEY=devkey \
+  bun apps/cli/src/main.ts ask "hello" --model dev-echo-chat --workspace .
+```
+
+The echo backend answers inside `[dev-echo]` and says that no model is running.
+
+## Environment
+
+| Variable                        | Default                  | Use                                                                                 |
+| ------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `KIA_CLOUD_KEYS`                | required                 | `key:tenant,key2:tenant2`. Keys are bearer tokens; tenants separate data and limits |
+| `KIA_CLOUD_HOST`                | `127.0.0.1`              | Listen address. Keep it on loopback for development                                 |
+| `KIA_CLOUD_PORT`                | `8790`                   | Listen port                                                                         |
+| `KIA_CLOUD_DB`                  | `$KIA_HOME/cloud.sqlite` | SQLite file for usage events (local/dev only; PostgreSQL is the target)             |
+| `KIA_CLOUD_BACKEND`             | `dev-echo`               | `dev-echo` or `native` (local llama.cpp engine)                                     |
+| `KIA_CLOUD_RPM`                 | `60`                     | Requests per tenant per minute                                                      |
+| `KIA_CLOUD_MONTHLY_TOKEN_QUOTA` | none                     | Monthly token quota per tenant                                                      |
+
+## Endpoints
+
+| Call                            | Auth | Behaviour                                                                                                       |
+| ------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/health`                | no   | `{ ok, version, contract: "v1" }`                                                                               |
+| `GET /v1/models`                | yes  | Models offered by the backend with capability flags                                                             |
+| `POST /v1/chat/stream`          | yes  | SSE: `text`, `tool_call`, `done` (with usage), `error`, then `[DONE]`                                           |
+| `POST /v1/embeddings`           | yes  | `{ embeddings, model, dimensions }`                                                                             |
+| `POST /v1/auth/login`           | no   | `{ email, password, deviceName? }` returns short-lived `accessToken`, rotating `refreshToken`, session and user |
+| `POST /v1/auth/refresh`         | no   | `{ refreshToken }` rotates both tokens; the old refresh token stops working                                     |
+| `POST /v1/auth/logout`          | no   | `{ refreshToken }` revokes that device session                                                                  |
+| `GET /v1/auth/me`               | yes  | Tenant, user, session or key behind the token                                                                   |
+| `GET /v1/auth/sessions`         | yes  | Device sessions of the signed-in user (`current` marks this one)                                                |
+| `DELETE /v1/auth/sessions/<id>` | yes  | Revoke one device session of the signed-in user                                                                 |
+
+Bearer tokens can be: a platform key from `KIA_CLOUD_KEYS` (development), an
+account API key (`kia_...`), or a session access token (`kat_...`).
+
+Errors are JSON `{ "error": { "code", "message" } }` with HTTP status:
+`400` invalid request, `401` bad key, `402` quota used up, `404` unknown
+endpoint or model, `405` wrong method, `413` body too large, `429` rate limit,
+`503` backend not ready. Every response carries `x-kia-request-id`.
+
+The model only proposes tool calls; the gateway never executes tools.
+
+## Accounts and sessions
+
+There is no open sign-up. An operator creates users and API keys with the admin
+tool on the server's own database (`KIA_CLOUD_DB`):
+
+```bash
+bun apps/cloud-api/src/admin.ts create-user home ali@example.com "correct horse"
+bun apps/cloud-api/src/admin.ts create-key ali@example.com laptop   # key shown once
+bun apps/cloud-api/src/admin.ts list-keys ali@example.com
+bun apps/cloud-api/src/admin.ts revoke-key ali@example.com <key-id>
+bun apps/cloud-api/src/admin.ts list-sessions ali@example.com
+bun apps/cloud-api/src/admin.ts revoke-session ali@example.com <session-id>
+```
+
+Sign-in and session rules:
+
+- Passwords are hashed with Argon2id (`Bun.password`); raw passwords are never stored.
+- API keys, access tokens, and refresh tokens are stored as SHA-256 hashes only.
+  Raw values appear once in the response.
+- Access tokens last 15 minutes. Refresh tokens last 30 days and rotate on every
+  refresh: the old refresh token and the old access token stop working.
+- Logout revokes the device session. Each user can list and revoke their own
+  device sessions. A revoked session cannot refresh or call the API.
+- 10 failed sign-ins for one email within 15 minutes return `429`.
+- The tenant always comes from the token, never from the request body.
+
+## Code
+
+- `src/gateway.ts` — `createGateway(options)`: transport-free request handler.
+- `src/dev-echo.ts` — `DevEchoProvider`: development backend, no model.
+- `src/main.ts` — env parsing and `Bun.serve`.
+- `test/gateway.test.ts` — auth, tenancy, quotas, rate limits, SSE, embeddings,
+  usage events, and a `CloudProvider` client against the gateway.
+
+## Not in this server yet
+
+- Password reset by email, email verification, two-factor sign-in.
+
+- PostgreSQL, pgvector, object storage, durable queue, background workers.
+- Model registry, deployment control plane, billing.
+- TLS termination and a reverse proxy (deployment concern).
+
+These need an approved cloud account and budget. See `docs/CLOUD_ARCHITECTURE.md`.

@@ -1,6 +1,7 @@
 # Kia.AI Architecture
 
-Status: baseline. Sections are added as phases start.
+Status: cloud-first baseline (V4). See `CLOUD_ARCHITECTURE.md` for the remote
+services (designed, not yet built) and `ARCHITECTURE_DECISIONS.md` for the ADRs.
 
 ## 1. Layer model
 
@@ -15,7 +16,7 @@ Status: baseline. Sections are added as phases start.
 ├──────────────────────────────────────────────────────────────┤
 │ providers/  engine/            media/  learning/             │
 │  ModelProvider NativeProvider  MediaBackend knowledge loop    │
-│  Ollama · Fake  llama.cpp      SD.cpp · Fake  ingest/recall   │
+│  Cloud · Fake  llama.cpp(dev)  SD.cpp · Fake  ingest/recall   │
 ├──────────────────────────────────────────────────────────────┤
 │ storage/         SQLite: sessions, audit, jobs, knowledge    │
 ├──────────────────────────────────────────────────────────────┤
@@ -29,11 +30,12 @@ provider, or a specific media backend. `shared` imports no other package.
 ## 2. Implemented interfaces (Phases 2–4)
 
 - `ModelProvider` (`@kia/providers`): `chat()`, `stream()`, `listModels()`,
-  `health()`, `estimateTokens()`. Implemented by `NativeProvider`
-  (`@kia/engine`, default: bundled llama.cpp + GGUF models), `OllamaProvider`
-  (optional), and `FakeProvider`. `stream()` yields `text`, `tool_call`,
-  `done`, `error`. `EmbeddingProvider` is implemented by `NativeProvider`,
-  `OllamaProvider`, and `FakeProvider`.
+  `health()`, `estimateTokens()`. Implemented by `CloudProvider` (Kia.AI cloud
+  API gateway, contract `v1`; the product backend), `NativeProvider`
+  (`@kia/engine`: bundled llama.cpp + GGUF models, local development mode),
+  and `FakeProvider` (tests). `stream()` yields `text`, `tool_call`, `done`,
+  `error`. `EmbeddingProvider` is implemented by `CloudProvider`,
+  `NativeProvider`, and `FakeProvider`. Ollama is not supported.
 - Continuous learning (`@kia/learning`): sources, chunks and embeddings live
   in SQLite schema v4 (`KnowledgeStore`); recalled knowledge is added to the
   system prompt as labelled reference data; a scheduler runs sync cycles.

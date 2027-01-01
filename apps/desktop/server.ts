@@ -2,7 +2,8 @@
  * Local API server for the KiaDot desktop UI.
  *
  * It uses the same packages as the CLI: SQLite storage, the permission engine,
- * the agent runtime, and the built-in local model engine (no Ollama needed).
+ * the agent runtime, and the model provider. The Kia.AI cloud API is the
+ * product backend; the built-in local engine is the development fallback.
  * Start it with:
  *   bun run --cwd apps/desktop server
  * The Vite dev server proxies /api to http://127.0.0.1:8787.
@@ -30,7 +31,7 @@ import {
   setLearnAuto,
 } from "@kia/learning";
 import type { PermissionMode } from "@kia/permissions";
-import { type ModelProvider, OllamaProvider } from "@kia/providers";
+import { CloudProvider, type ModelProvider } from "@kia/providers";
 import { kiaHome } from "@kia/shared";
 import {
   AppEventStore,
@@ -45,12 +46,33 @@ import { BUILTIN_TOOLS, ToolRegistry } from "@kia/tools";
 
 const PORT = Number(process.env.KIA_DESKTOP_PORT ?? 8787);
 const HOST = "127.0.0.1";
-const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
+const DEFAULT_CLOUD_API_URL = "https://api.kia.ai";
 const DEFAULT_MODEL = DEFAULT_ENGINE_MODEL;
 const MODES: readonly PermissionMode[] = ["suggest", "ask", "auto-edit", "full-auto"];
 
-function ollamaUrl(): string {
-  return process.env.OLLAMA_HOST?.trim() || DEFAULT_OLLAMA_URL;
+/**
+ * Choose the model backend. The cloud API is used when KIA_CLOUD_API_URL is
+ * set (or KIA_PROVIDER=cloud); the local engine is the development fallback.
+ */
+function createProvider(settings: SettingsStore): ModelProvider {
+  const selected = process.env.KIA_PROVIDER?.trim() || settings.get("provider")?.trim();
+  if (selected === "native") return new NativeProvider({ home: kiaHome() });
+  const url = process.env.KIA_CLOUD_API_URL?.trim();
+  if (selected === "cloud" || (selected !== "fake" && url)) {
+    const apiKey = process.env.KIA_CLOUD_API_KEY?.trim();
+    return new CloudProvider({
+      baseUrl: url || DEFAULT_CLOUD_API_URL,
+      ...(apiKey ? { apiKey } : {}),
+    });
+  }
+  return new NativeProvider({ home: kiaHome() });
+}
+
+/** Where the active backend lives, for status lines. */
+function providerLocation(provider: ModelProvider, home: string): string {
+  if (provider instanceof NativeProvider) return provider.manager.paths.modelsDir;
+  if (provider instanceof CloudProvider) return provider.baseUrl;
+  return home;
 }
 
 function resolveWorkspace(): string {
@@ -211,10 +233,7 @@ const database = KiaDatabase.open();
 database.migrate();
 const sessions = new SessionStore(database);
 const settings = new SettingsStore(database);
-const provider =
-  process.env.KIA_PROVIDER?.trim() === "ollama" || settings.get("provider") === "ollama"
-    ? new OllamaProvider({ baseUrl: ollamaUrl() })
-    : new NativeProvider({ home: kiaHome() });
+const provider = createProvider(settings);
 const workspace = resolveWorkspace();
 const knowledge = new KnowledgeStore(database);
 const engineManager =
@@ -430,8 +449,7 @@ const server = Bun.serve({
     try {
       if (request.method === "GET" && path === "/api/status") {
         const health = await provider.health();
-        const engineUrl =
-          provider instanceof NativeProvider ? provider.manager.paths.modelsDir : ollamaUrl();
+        const engineUrl = providerLocation(provider, kiaHome());
         return json({
           api: true,
           workspace,
@@ -640,9 +658,7 @@ const server = Bun.serve({
 console.log(`Kia.AI desktop API on http://${HOST}:${server.port}`);
 console.log(`Workspace: ${workspace}`);
 console.log(`Database: ${database.path}`);
-console.log(
-  `Model backend: ${provider.id}${provider instanceof NativeProvider ? ` (${provider.manager.paths.modelsDir})` : ` (${ollamaUrl()})`}`,
-);
+console.log(`Model backend: ${provider.id} (${providerLocation(provider, kiaHome())})`);
 
 // Continuous learning in the background when it is switched on.
 let scheduler: LearningScheduler | undefined;

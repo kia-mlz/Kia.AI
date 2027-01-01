@@ -1,5 +1,14 @@
 # Roadmap
 
+> **V4 cloud-first roadmap (2027-01-01):** the phases below record the original
+> local-first work. The active plan is the V4 cloud platform roadmap:
+> Phase 0 audit (done, `PHASE-0-AUDIT-CLOUD.md`) → Phase 1 cloud backend
+> foundation (API, auth, tenants, Postgres, object store, queue) → Phase 2 remote
+> inference + model registry → Phase 3 cloud embeddings + retrieval → Phase 4
+> GitHub project intelligence → Phase 5 internet sources + scheduler → Phase 6
+> memory/self-improvement → Phase 7 remote fine-tuning → Phase 8 macOS/Windows
+> Tauri clients → Phase 9 security, cost, release. Ollama support is removed.
+
 Each phase ends with a report in `docs/phases/` and must meet its acceptance
 criteria before the next phase starts.
 

@@ -1,5 +1,9 @@
 # Phase 0 — Repository Audit and Technical Plan
 
+> Historical record. Ollama support was removed and the architecture became
+> cloud-first in the V4 change (see `docs/PHASE-0-AUDIT-CLOUD.md`). Text below
+> describes the state at the time it was written.
+
 Date: 2026-12-31
 
 ## 1. Repository audit

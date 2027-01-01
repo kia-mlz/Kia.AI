@@ -64,18 +64,12 @@ import {
   setEmbeddingModel,
   setExtractionMode,
 } from "@kia/memory";
-import {
-  fitModel,
-  formatBytes,
-  ModelManager,
-  type PullProgress,
-  type ResourceProfile,
-} from "@kia/models";
+import { fitModel, formatBytes, type ResourceProfile } from "@kia/models";
 import { PermissionEngine, type PermissionMode } from "@kia/permissions";
 import {
+  CloudProvider,
   type EmbeddingProvider,
   type ModelProvider,
-  OllamaProvider,
   type ProviderError,
 } from "@kia/providers";
 import { databasePath, kiaHome } from "@kia/shared";
@@ -100,18 +94,33 @@ import { HELP_TEXT, parseArgs } from "./args.ts";
 import { ChatRunner } from "./runner.ts";
 
 const VERSION = "0.1.0";
-const DEFAULT_MODEL = "llama3.2:3b";
-const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
+const DEFAULT_MODEL = "kia-chat";
+const DEFAULT_CLOUD_API_URL = "https://api.kia.ai";
 
-function ollamaUrl(): string {
-  return process.env.OLLAMA_HOST?.trim() || DEFAULT_OLLAMA_URL;
+/**
+ * Choose the model backend. The Kia.AI cloud API is the product backend. When
+ * KIA_CLOUD_API_URL is not set, the built-in local engine is used as a
+ * development mode on this computer.
+ */
+function createProvider(settings: SettingsStore, home: string): ModelProvider {
+  const selected = process.env.KIA_PROVIDER?.trim() || settings.get("provider")?.trim();
+  if (selected === "native") return new NativeProvider({ home });
+  const url = process.env.KIA_CLOUD_API_URL?.trim();
+  if (selected === "cloud" || (selected !== "fake" && url)) {
+    const apiKey = process.env.KIA_CLOUD_API_KEY?.trim();
+    return new CloudProvider({
+      baseUrl: url || DEFAULT_CLOUD_API_URL,
+      ...(apiKey ? { apiKey } : {}),
+    });
+  }
+  return new NativeProvider({ home });
 }
 
-/** Choose the model backend. The built-in native engine is the default. */
-function createProvider(settings: SettingsStore, home: string): ModelProvider {
-  const selected = process.env.KIA_PROVIDER?.trim() || settings.get("provider")?.trim() || "native";
-  if (selected === "ollama") return new OllamaProvider({ baseUrl: ollamaUrl() });
-  return new NativeProvider({ home });
+/** Where the active backend lives, for status lines. Secrets are never shown. */
+function providerLocation(provider: ModelProvider, home: string): string {
+  if (provider instanceof CloudProvider) return provider.baseUrl;
+  if (provider instanceof NativeProvider) return provider.manager.paths.modelsDir;
+  return home;
 }
 
 function embedderOf(provider: ModelProvider): EmbeddingProvider | undefined {
@@ -256,199 +265,36 @@ async function runModels(
   if (provider instanceof NativeProvider) {
     return await runNativeModels(provider.manager, settings, positionals, options);
   }
-  const sub = positionals[0] ?? "list";
-  const manager = new ModelManager({
-    provider,
-    baseUrl: ollamaUrl(),
-    profile: options.profile ?? savedProfile(settings),
-  });
-  if (sub === "list") return await listModels(manager, options.profile);
-  if (sub === "loaded") return await listLoadedModels(manager);
-  if (sub === "load" || sub === "unload") {
-    const name = positionals[1];
-    if (!name) {
-      line(`Usage: kia models ${sub} <name>`);
-      return 2;
-    }
-    return await changeLoadedModel(manager, sub, name, options.keepAlive);
+  if (provider instanceof CloudProvider) {
+    return await runCloudModels(provider, positionals);
   }
-  if (sub === "pull" || sub === "remove") {
-    const name = positionals[1];
-    if (!name) {
-      line(`Usage: kia models ${sub} <name>`);
-      return 2;
-    }
-    return await changeModels(manager, sub, name, options.yes === true, options.profile, settings);
-  }
-  line(`Unknown models command: ${sub}. Use list, pull, remove, loaded, load, or unload.`);
+  line(`Model backend "${provider.id}" has no model commands.`);
   return 2;
 }
 
-async function listLoadedModels(manager: ModelManager): Promise<number> {
-  const loaded = await manager.loaded();
-  if (!loaded.ok) {
-    line(`Error: ${loaded.error.message}`);
-    line(loaded.error.recovery);
+async function runCloudModels(provider: CloudProvider, positionals: string[]): Promise<number> {
+  const sub = positionals[0] ?? "list";
+  if (sub !== "list") {
+    line("Cloud models run on the Kia.AI service. Only `kia models list` is available.");
+    line("Pull, remove, load, and unload apply to the local development engine only.");
+    return 2;
+  }
+  const listed = await provider.listModels();
+  if (!listed.ok) {
+    line(`Error: ${listed.error.message}`);
+    line(listed.error.recovery);
     return 1;
   }
-  const hardware = await manager.hardwareInfo();
-  if (loaded.models.length === 0) {
-    line("No models are loaded in memory.");
+  if (listed.value.length === 0) {
+    line("The Kia.AI service offers no models right now.");
     return 0;
   }
-  line("MODEL                       MEMORY    VRAM      EXPIRES");
-  let total = 0;
-  let vram = 0;
-  for (const model of loaded.models) {
-    total += model.sizeBytes ?? 0;
-    vram += model.sizeVramBytes ?? 0;
-    const size = model.sizeBytes !== undefined ? formatBytes(model.sizeBytes) : "-";
-    const vramText = model.sizeVramBytes !== undefined ? formatBytes(model.sizeVramBytes) : "-";
-    const expires = model.expiresAt ? model.expiresAt.slice(0, 19).replace("T", " ") : "-";
-    line(`${model.model.padEnd(27)} ${size.padEnd(9)} ${vramText.padEnd(9)} ${expires}`);
-  }
-  const percent =
-    hardware.totalMemoryBytes > 0 ? Math.round((total / hardware.totalMemoryBytes) * 100) : 0;
-  line("");
-  line(
-    `Loaded: ${loaded.models.length} model(s), ${formatBytes(total)} of ${formatBytes(hardware.totalMemoryBytes)} memory (${percent}%)` +
-      (vram > 0 ? `, ${formatBytes(vram)} in GPU/unified memory` : ""),
-  );
-  return 0;
-}
-
-async function changeLoadedModel(
-  manager: ModelManager,
-  action: "load" | "unload",
-  name: string,
-  keepAlive: string | undefined,
-): Promise<number> {
-  if (action === "load") {
-    const result = await manager.load(name, keepAlive ? { keepAlive } : {});
-    if (!result.ok) {
-      line(`Error: ${result.error.message}`);
-      line(result.error.recovery);
-      return 1;
-    }
-    const size =
-      result.loaded.sizeBytes !== undefined
-        ? `, ${formatBytes(result.loaded.sizeBytes)} in memory`
-        : "";
-    line(`Loaded: ${result.model}${size}`);
-    if (result.loaded.expiresAt) {
-      line(`Stays loaded until: ${result.loaded.expiresAt.slice(0, 19).replace("T", " ")}`);
-    }
-    return 0;
-  }
-  const result = await manager.unload(name);
-  if (!result.ok) {
-    line(`Error: ${result.error.message}`);
-    line(result.error.recovery);
-    return 1;
-  }
-  line(`Unloaded: ${result.model}. The model files are still on disk.`);
-  return 0;
-}
-
-function savedProfile(settings: SettingsStore): ResourceProfile {
-  const value = settings.get("profile");
-  return value === "low" || value === "balanced" || value === "high" ? value : "balanced";
-}
-
-async function listModels(manager: ModelManager, profile?: ResourceProfile): Promise<number> {
-  const report = await manager.report(profile);
-  if (!report.ok) {
-    line(`Error: ${report.error.message}`);
-    line(report.error.recovery);
-    return 1;
-  }
-  const hw = report.hardware;
-  const disk =
-    hw.availableDiskBytes !== undefined ? `, disk free ${formatBytes(hw.availableDiskBytes)}` : "";
-  line(
-    `Machine: ${hw.cpuModel} (${hw.arch}), ${hw.cpuCount} cores, ${formatBytes(hw.totalMemoryBytes)} memory${disk}`,
-  );
-  line(`Profile: ${report.profile}`);
-  if (report.models.length === 0) {
-    line("No models installed. Install one with: kia models pull llama3.2:3b");
-    return 0;
-  }
-  line("MODEL                       SIZE      TOOLS  VISION  CONTEXT  FIT    NOTE");
-  for (const item of report.models) {
-    const model = item.model;
-    const size = model.sizeBytes ? `${formatBytes(model.sizeBytes)}` : "-";
+  line("MODEL                       CONTEXT  TOOLS  VISION  EMBEDDING");
+  for (const model of listed.value) {
     line(
-      `${model.id.padEnd(27)} ${size.padEnd(9)} ${(model.supportsTools ? "yes" : "no").padEnd(6)} ${(model.supportsVision ? "yes" : "no").padEnd(7)} ${String(model.contextWindow ?? "-").padEnd(8)} ${item.fit.status.padEnd(6)} ${item.fit.reasons[0] ?? ""}`,
+      `${model.id.padEnd(27)} ${String(model.contextWindow ?? "-").padEnd(8)} ${(model.supportsTools ? "yes" : "no").padEnd(6)} ${(model.supportsVision ? "yes" : "no").padEnd(7)} ${model.supportsEmbedding ? "yes" : "no"}`,
     );
   }
-  return 0;
-}
-
-async function changeModels(
-  manager: ModelManager,
-  action: "pull" | "remove",
-  name: string,
-  yes: boolean,
-  profile: ResourceProfile | undefined,
-  settings: SettingsStore,
-): Promise<number> {
-  let confirmed = yes;
-  if (!confirmed) {
-    if (!process.stdin.isTTY) {
-      line(
-        `${action === "pull" ? "Download" : "Remove"} ${name}? Run with --yes to confirm without a prompt.`,
-      );
-      return 2;
-    }
-    const reader = createInterface({ input: process.stdin, output: process.stdout });
-    try {
-      const verb = action === "pull" ? "Download" : "Remove";
-      const answer = (await reader.question(`${verb} model "${name}"? [y/N] `))
-        .trim()
-        .toLowerCase();
-      confirmed = answer === "y" || answer === "yes";
-    } finally {
-      reader.close();
-    }
-  }
-  if (!confirmed) {
-    line("Cancelled. Nothing was changed.");
-    return 1;
-  }
-  if (action === "remove") {
-    const result = await manager.remove(name, { confirmed: true });
-    if (!result.ok) {
-      line(`Error: ${result.error.message}`);
-      line(result.error.recovery);
-      return 1;
-    }
-    line(`Removed: ${result.value.model}`);
-    return 0;
-  }
-  if (profile) settings.set("profile", profile);
-  let lastShown = 0;
-  const onProgress = (progress: PullProgress): void => {
-    const now = Date.now();
-    if (progress.completedBytes === undefined || now - lastShown < 500) return;
-    lastShown = now;
-    const percent = progress.totalBytes
-      ? ` ${Math.floor((progress.completedBytes / progress.totalBytes) * 100)}%`
-      : "";
-    line(
-      `[${progress.status}] ${formatBytes(progress.completedBytes)} / ${formatBytes(progress.totalBytes ?? 0)}${percent}`,
-    );
-  };
-  const result = await manager.pull(name, {
-    confirmed: true,
-    onProgress,
-    ...(profile ? { profile } : {}),
-  });
-  if (!result.ok) {
-    line(`Error: ${result.error.message}`);
-    line(result.error.recovery);
-    return 1;
-  }
-  line(`Installed: ${result.value.model}`);
   return 0;
 }
 
@@ -1134,7 +980,9 @@ function printEmbedError(error: ProviderError, model: string): void {
   line(`Error: ${error.message}`);
   line(error.recovery);
   if (error.code === "model_not_found") {
-    line(`Embedding model "${model}" is not installed. Install it with: kia models pull ${model}`);
+    line(
+      `Embedding model "${model}" is not available. Run \`kia models\` to see the models you can use.`,
+    );
   }
   line("Keyword search still works: kia memory search <text>");
 }
@@ -1149,7 +997,9 @@ async function runMemoryIndex(
   if (parsed.embedModel) setEmbeddingModel(settings, parsed.embedModel);
   if (!embedder) {
     line("Error: this model backend has no embedding support.");
-    line("Use the built-in engine (default) with the embedding model installed.");
+    line(
+      "Use the Kia.AI cloud API (default when KIA_CLOUD_API_URL is set) or the built-in engine, which both support embeddings.",
+    );
     return 1;
   }
   const result = await indexMemories(
@@ -1179,7 +1029,9 @@ async function runSemanticMemorySearch(
   if (parsed.embedModel) setEmbeddingModel(settings, parsed.embedModel);
   if (!embedder) {
     line("Error: this model backend has no embedding support.");
-    line("Use the built-in engine (default) with the embedding model installed.");
+    line(
+      "Use the Kia.AI cloud API (default when KIA_CLOUD_API_URL is set) or the built-in engine, which both support embeddings.",
+    );
     return 1;
   }
   const store = new MemoryStore(database);
@@ -1490,16 +1342,21 @@ async function runDoctor(
     return healthy ? 0 : 1;
   }
   const health = await provider.health();
+  const label = provider instanceof CloudProvider ? "Cloud API" : "Model server";
   if (health.ok) {
     const models = await provider.listModels();
-    report(true, "Model server", `${provider.id} ${health.value.version ?? ""} at ${ollamaUrl()}`);
+    report(
+      true,
+      label,
+      `${provider.id} ${health.value.version ?? ""} at ${providerLocation(provider, home)}`,
+    );
     report(
       models.ok && models.value.length > 0,
       "Models",
-      models.ok ? `${models.value.length} installed` : models.error.message,
+      models.ok ? `${models.value.length} available` : models.error.message,
     );
   } else {
-    report(false, "Model server", `${health.error.message} ${health.error.recovery}`);
+    report(false, label, `${health.error.message} ${health.error.recovery}`);
   }
   return healthy ? 0 : 1;
 }

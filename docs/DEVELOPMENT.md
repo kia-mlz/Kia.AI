@@ -9,8 +9,9 @@
 | Biome      | Installed by `bun install`   | Lint and format                       |
 | Git        | Any recent version           | Source control                        |
 
-Ollama and a Rust toolchain are needed only for later phases (local models and
-the Tauri desktop app).
+A Rust toolchain is needed only for the Tauri desktop shell. For the cloud
+backend set `KIA_CLOUD_API_URL` and `KIA_CLOUD_API_KEY`; without them the CLI
+uses the local development engine.
 
 ## Setup
 
@@ -35,7 +36,7 @@ commit.
 ## Run the CLI
 
 ```bash
-bun apps/cli/src/main.ts doctor          # database, workspace, Ollama status
+bun apps/cli/src/main.ts doctor          # database, workspace, cloud API or local engine
 bun apps/cli/src/main.ts chat --workspace .
 ```
 
@@ -71,9 +72,12 @@ To add a package:
 
 ## Environment variables
 
-| Variable   | Use                                                                 |
-| ---------- | ------------------------------------------------------------------- |
-| `KIA_HOME` | Override the Kia home directory (default `~/.kia`). Tests use this. |
+| Variable            | Use                                                                 |
+| ------------------- | ------------------------------------------------------------------- |
+| `KIA_HOME`          | Override the Kia home directory (default `~/.kia`). Tests use this. |
+| `KIA_CLOUD_API_URL` | Cloud API base URL. When set, `CloudProvider` is used.              |
+| `KIA_CLOUD_API_KEY` | Bearer key for the cloud API (never commit it).                     |
+| `KIA_PROVIDER`      | `cloud`, `native` (local dev engine), or `fake`.                    |
 
 ## Git
 

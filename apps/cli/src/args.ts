@@ -361,7 +361,7 @@ Usage:
 
 Options:
   --model <name>       Model to use (default: setting "model", else qwen2.5-3b-instruct
-                       for the built-in engine, llama3.2:3b for Ollama)
+                       for the built-in engine, kia-chat for the cloud API)
   --mode <mode>        suggest | ask | auto-edit | full-auto (default: ask)
   --workspace <path>   Workspace folder (default: current folder)
   --session <id>       Continue an existing session
@@ -375,7 +375,7 @@ Options:
   --semantic           Search memories by meaning with a local embedding model
   --embed-model <name> Embedding model for semantic memory search
                        (default: setting "memory.embeddingModel", else nomic-embed-text)
-  --keep-alive <value> How long a loaded model stays in memory (default 5m; Ollama only)
+  --keep-alive <value> How long a model stays loaded in the local dev engine (default 5m)
   --interval <seconds> Learning daemon cycle in seconds (default: setting, else 3600)
   --base <model>       Base model for MLX fine-tuning (HF repo, local path, or qwen2.5-3b-instruct)
   --iters <n>          LoRA training iterations (default 200)
@@ -399,8 +399,9 @@ Chat commands:
 
 Environment:
   KIA_HOME      Override the Kia data folder (default ~/.kia)
-  KIA_PROVIDER  Model backend: native (default, built-in engine) | ollama
-  KIA_MODEL     Default model name
-  GITHUB_TOKEN  Optional GitHub token for higher rate limits when learning repos
-  OLLAMA_HOST   Ollama server URL when KIA_PROVIDER=ollama (default http://127.0.0.1:11434)
+  KIA_CLOUD_API_URL  Kia.AI cloud API base URL. When set, the cloud backend is used.
+  KIA_CLOUD_API_KEY  Kia.AI account API key for the cloud backend
+  KIA_PROVIDER       Model backend: cloud | native (local dev engine) | fake
+  KIA_MODEL          Default model name
+  GITHUB_TOKEN       Optional GitHub token for higher rate limits when learning repos
 `;

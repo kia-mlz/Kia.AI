@@ -1,8 +1,6 @@
 # @kia/models
 
-Hardware-aware model management for Kia.AI. It reports which models fit the
-machine, downloads a model only after the user confirms, and removes models
-only after the user confirms.
+Hardware facts, resource profiles, and model fit reports for Kia.AI.
 
 ## Resource profiles
 
@@ -20,25 +18,16 @@ not a measured number.
 ## Usage
 
 ```ts
-import { ModelManager } from "@kia/models";
-import { OllamaProvider } from "@kia/providers";
+import { detectHardware, fitModel, formatBytes } from "@kia/models";
 
-const manager = new ModelManager({
-  provider: new OllamaProvider(),
-  profile: "balanced",
-});
-
-const report = await manager.report(); // installed models + fit
-await manager.pull("llama3.2:3b", {
-  confirmed: true, // required
-  onProgress: (p) => console.log(p.status, p.completedBytes, p.totalBytes),
-});
-await manager.remove("llama3.2:3b", { confirmed: true });
+const hardware = await detectHardware();
+const fit = fitModel(modelInfo, hardware.totalMemoryBytes, "balanced");
+console.log(fit.status, fit.reasons, formatBytes(hardware.totalMemoryBytes));
 ```
 
-`pull` without `confirmed: true` fails with `consent_required`. A model that
-does not fit the profile fails with `incompatible`. Too little disk fails
-with `insufficient_disk`. No download starts automatically.
+The local model download/remove/load commands belong to `@kia/engine` (local
+development engine). Cloud models are managed by the Kia.AI service, not on
+this computer.
 
 ## Test
 

@@ -37,7 +37,7 @@ describe("database and migrations", () => {
       const database = KiaDatabase.open({ path: join(dir, "nested", "kia.sqlite") });
       expect(database.schemaVersion).toBe(0);
       const result = database.migrate();
-      expect(result.applied).toEqual([1, 2, 3, 4]);
+      expect(result.applied).toEqual([1, 2, 3, 4, 5, 6]);
       expect(result.version).toBe(LATEST_SCHEMA_VERSION);
       expect(database.schemaVersion).toBe(LATEST_SCHEMA_VERSION);
       expect(database.integrityCheck()).toBe("ok");

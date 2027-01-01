@@ -1,7 +1,7 @@
 {
   "name": "@kia/engine",
   "version": "0.1.0",
-  "description": "Kia.AI native local LLM engine: runs GGUF models with a bundled llama.cpp runtime, with no Ollama dependency.",
+  "description": "Kia.AI local development LLM engine: runs GGUF models with a bundled llama.cpp runtime without a separate model server.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

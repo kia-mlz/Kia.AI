@@ -304,7 +304,7 @@ describe("MediaQueue", () => {
     const dir = tempDir();
     const path = join(dir, "kia.sqlite");
     const first = KiaDatabase.open({ path });
-    expect(first.migrate().applied).toEqual([1, 2, 3, 4]);
+    expect(first.migrate().applied).toEqual([1, 2, 3, 4, 5, 6]);
     const created = new MediaJobStore(first).create({
       kind: "image_edit",
       prompt: "make it warmer",

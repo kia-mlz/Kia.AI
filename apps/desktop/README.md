@@ -16,12 +16,14 @@ bun run --cwd apps/desktop dev
 
 Environment:
 
-| Variable                | Default                  | Purpose                |
-| ----------------------- | ------------------------ | ---------------------- |
-| `KIA_HOME`              | `~/.kia`                 | Data folder (database) |
-| `OLLAMA_HOST`           | `http://127.0.0.1:11434` | Local model server     |
-| `KIA_DESKTOP_PORT`      | `8787`                   | API port               |
-| `KIA_DESKTOP_WORKSPACE` | current folder           | Workspace for tools    |
+| Variable                | Default                           | Purpose                |
+| ----------------------- | --------------------------------- | ---------------------- |
+| `KIA_HOME`              | `~/.kia`                          | Data folder (database) |
+| `KIA_CLOUD_API_URL`     | unset                             | Cloud API base URL     |
+| `KIA_CLOUD_API_KEY`     | unset                             | Cloud API key          |
+| `KIA_PROVIDER`          | `cloud` if URL set, else `native` | Model backend          |
+| `KIA_DESKTOP_PORT`      | `8787`                            | API port               |
+| `KIA_DESKTOP_WORKSPACE` | current folder                    | Workspace for tools    |
 
 Build the static UI with `bun run --cwd apps/desktop build` (output in
 `apps/desktop/dist`).

@@ -7,7 +7,39 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Cloud-first architecture (Master Prompt V4): the Kia.AI cloud API is the
+  product backend. CLI and desktop API use `CloudProvider` when
+  `KIA_CLOUD_API_URL` is set; the local llama.cpp engine is development mode
+  (`docs/PHASE-0-AUDIT-CLOUD.md`, `docs/ARCHITECTURE_DECISIONS.md`).
+
+### Removed
+
+- **Ollama support removed completely**: `OllamaProvider`, the Ollama-only
+  `ModelManager` (pull/load/unload over the Ollama API), `OLLAMA_HOST`, CLI and
+  desktop wiring, help text, docs, and site copy.
+
 ### Added
+
+- `apps/cloud-api`: cloud API gateway development server, contract `v1`
+  (`/v1/health`, `/v1/models`, `/v1/chat/stream` SSE, `/v1/embeddings`) with
+  bearer API keys, tenant scope, rate limits, monthly token quota, request
+  validation, and usage events. Backends: `dev-echo` (marked echo, no model)
+  and `native` (local engine).
+- `@kia/storage` schema v5: `usage_events` table and `UsageStore`.
+- `@kia/storage` schema v6 + `AuthStore`: user accounts with Argon2id
+  passwords, hashed API keys, 15-minute access tokens, 30-day rotating refresh
+  tokens, per-device sessions (list and revoke).
+- `apps/cloud-api`: `/v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`,
+  `/v1/auth/me`, `/v1/auth/sessions`, `DELETE /v1/auth/sessions/<id>`, login
+  failure rate limit, and the operator tool `apps/cloud-api/src/admin.ts`.
+- `@kia/providers`: `CloudProvider` and contract `v1` (`/v1/health`,
+  `/v1/models`, `/v1/chat/stream` SSE, `/v1/embeddings`) with normalized errors
+  `unauthorized` and `quota_exceeded`, cancellation, and request IDs.
+- Docs: `CLOUD_ARCHITECTURE.md`, `ARCHITECTURE_DECISIONS.md` (ADR-001…009),
+  `INFERENCE_AND_MODEL_SERVING.md`, `CLOUD_COST_MODEL.md`,
+  `SECURITY_BOUNDARIES.md`, `DATA_FLOW.md`, `PHASE-0-AUDIT-CLOUD.md`.
 
 - `@kia/training` + `kia train`: optional manual MLX fine-tuning on Apple
   Silicon (`train status|setup|prepare|start|list|fuse`). Turns `kia learn

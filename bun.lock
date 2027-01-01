@@ -32,6 +32,16 @@
         "@kia/tools": "workspace:*",
       },
     },
+    "apps/cloud-api": {
+      "name": "@kia/cloud-api",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/engine": "workspace:*",
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+        "@kia/storage": "workspace:*",
+      },
+    },
     "apps/desktop": {
       "name": "@kia/desktop",
       "version": "0.1.0",
@@ -300,6 +310,8 @@
     "@kia/agent-runtime": ["@kia/agent-runtime@workspace:packages/agent-runtime"],
 
     "@kia/cli": ["@kia/cli@workspace:apps/cli"],
+
+    "@kia/cloud-api": ["@kia/cloud-api@workspace:apps/cloud-api"],
 
     "@kia/coding": ["@kia/coding@workspace:packages/coding"],
 

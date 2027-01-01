@@ -4,6 +4,8 @@ export type ProviderErrorCode =
   | "model_not_found"
   | "invalid_request"
   | "rate_limited"
+  | "unauthorized"
+  | "quota_exceeded"
   | "timeout"
   | "cancelled"
   | "bad_response"
@@ -46,10 +48,13 @@ export class ProviderError extends Error {
 }
 
 const RECOVERY: Record<ProviderErrorCode, string> = {
-  provider_unavailable: "Start the local model engine (run `kia engine status`) and try again.",
-  model_not_found: "Pull the model first, then select it from the model list.",
+  provider_unavailable:
+    "Check the connection to the model service (run `kia doctor`) and try again.",
+  model_not_found: "Select a model from the available model list.",
   invalid_request: "Check the request settings: model name, context length, and message roles.",
   rate_limited: "Wait a moment and try again.",
+  unauthorized: "Check the API key or sign in again.",
+  quota_exceeded: "Wait for the quota to reset or raise the limit in your account settings.",
   timeout: "Try again, use a smaller model, or increase the request timeout.",
   cancelled: "The request was stopped. Send it again when you are ready.",
   bad_response: "The server sent an unexpected answer. Check the server version.",

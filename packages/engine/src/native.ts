@@ -40,7 +40,7 @@ interface RunningServer {
 /**
  * Kia's built-in model backend. It runs GGUF models with a bundled llama.cpp
  * `llama-server` process on 127.0.0.1 and speaks the OpenAI-compatible HTTP
- * API to it. No Ollama server is needed.
+ * API to it. No separate model server is needed.
  */
 export class NativeProvider implements ModelProvider, EmbeddingProvider {
   readonly id = "native";

@@ -1,4 +1,16 @@
 export { SqliteAuditLog, type ToolCallInput, type ToolCallRecord, ToolCallStore } from "./audit.ts";
+export {
+  type AuthApiKeyRecord,
+  type AuthSessionRecord,
+  AuthStore,
+  type AuthUser,
+  type CreateUserError,
+  DEFAULT_ACCESS_TTL_MS,
+  DEFAULT_REFRESH_TTL_MS,
+  type Identity,
+  type IssuedSession,
+  type IssueError,
+} from "./auth.ts";
 export { type CheckpointRecord, CheckpointStore } from "./checkpoints.ts";
 export {
   backupDatabase,
@@ -62,3 +74,8 @@ export {
   type StoredMessage,
 } from "./sessions.ts";
 export { SettingsStore } from "./settings.ts";
+export {
+  type UsageEventInput,
+  type UsageEventRecord,
+  UsageStore,
+} from "./usage.ts";

@@ -1,105 +1,129 @@
 # Test Report
 
-Date: 2027-01-01. Environment: macOS (Apple Silicon), Bun 1.5.0. Earlier
-Phases 2–6 were verified on Linux (cloud VM), Bun 1.3.14.
+Updated: 2027-01-01 (V4 cloud-first change set; second pass adds the gateway)
 
-## Commands and results (native engine and continuous learning)
+## Automated checks (macOS arm64, Bun 1.5.0)
 
-| Check                      | Command                     | Result                                                                                                                                                            |
-| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck                  | `bun run typecheck`         | Passed                                                                                                                                                            |
-| Lint and format            | `bun run lint`              | Passed                                                                                                                                                            |
-| Unit and integration tests | `bun test`                  | 233 passed, 0 failed, 16 files                                                                                                                                    |
-| Build                      | `bun run build`             | Passed: 15 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, extensions, media, engine, learning, cli, desktop UI) |
-| Desktop UI in browser      | Vite dev + API on 127.0.0.1 | Chat, Brand, Settings screens render; no console errors; `/api/status` and `/api/chat` return real data and provider errors                                       |
+| Check               | Result                                          |
+| ------------------- | ----------------------------------------------- |
+| `bun install`       | ok, 77 packages                                 |
+| `bun run typecheck` | pass                                            |
+| `bun run lint`      | pass, 193 files                                 |
+| `bun test`          | 261 pass, 0 fail, 1367 expect() calls, 23 files |
+| `bun run build`     | pass, packages plus Vite desktop bundle built   |
 
-Test files:
+Test counts changed from the previous record (250 pass, 19 files): the
+`OllamaProvider` tests (11) and `ModelManager` tests (17) were removed with
+those modules; `packages/providers/test/cloud.test.ts` adds 12 cloud adapter
+tests; `packages/storage/test/auth.test.ts` adds 6 AuthStore tests and
+`apps/cloud-api/test/auth.test.ts` adds 8 gateway account/session tests.
 
-| File                                            | Tests |
-| ----------------------------------------------- | ----- |
-| `packages/shared/test/paths.test.ts`            | 9     |
-| `packages/providers/test/providers.test.ts`     | 17    |
-| `packages/agent-runtime/test/runtime.test.ts`   | 17    |
-| `packages/permissions/test/permissions.test.ts` | 17    |
-| `packages/tools/test/tools.test.ts`             | 27    |
-| `packages/storage/test/storage.test.ts`         | 20    |
-| `packages/models/test/models.test.ts`           | 22    |
-| `packages/coding/test/diff-changes.test.ts`     | 14    |
-| `packages/coding/test/tests-git.test.ts`        | 17    |
-| `packages/memory/test/memory.test.ts`           | 12    |
-| `packages/memory/test/semantic.test.ts`         | 9     |
-| `packages/extensions/test/extensions.test.ts`   | 13    |
-| `packages/media/test/media.test.ts`             | 9     |
-| `apps/cli/test/runner.test.ts`                  | 15    |
-| `packages/engine/test/engine.test.ts`           | 5     |
-| `packages/learning/test/learning.test.ts`       | 10    |
+## Account and session tests
 
-## Manual CLI checks (temp `KIA_HOME`)
+`packages/storage/test/auth.test.ts` covers: user creation with email and
+password rules, duplicate email refusal, Argon2id hashing (raw password not in
+the row), password verify, API keys returned once and stored hashed, key
+revoke, session creation, access token auth, refresh rotation (old refresh and
+old access token refused), logout revoke, expired access and refresh tokens,
+session list per user, revoke by id.
 
-| Command                                                             | Result                                                              |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `kia version`, `kia help`                                           | Printed version and usage                                           |
-| `kia doctor`                                                        | Database ok, workspace ok, model server fail (Ollama not installed) |
-| `kia sessions`                                                      | "No saved sessions."                                                |
-| `kia backup`                                                        | Wrote a backup file under `$KIA_HOME/backups`                       |
-| `kia restore <junk file>`                                           | Rejected, exit 1, database unchanged                                |
-| `kia restore` (no file)                                             | Usage text, exit 2                                                  |
-| `kia models` (no Ollama)                                            | Provider error and recovery hint, exit 1                            |
-| `kia models pull llama3.2:3b` (no TTY)                              | Asks for `--yes`, exit 2; nothing downloaded                        |
-| `kia tests`                                                         | Listed test, typecheck, lint, build, check commands                 |
-| `kia tests lint --run --yes`                                        | Ran `bun run lint`, passed                                          |
-| `kia git status                                                     | suggest                                                             | commit -m` | Worked in a temp repository                        |
-| `kia git branch <name>`                                             | Created and listed the branch in a temp repository                  |
-| `kia memory mode [off                                               | ask                                                                 | auto]`     | Showed `ask`, set `auto`, read it back             |
-| `kia memory add <text>`                                             | Saved, duplicate reported, secret refused (exit 1)                  |
-| `kia memory list`, `search <text>`                                  | Listed and found the saved memory                                   |
-| `kia memory extract` (no TTY)                                       | Asked for `--yes`, exit 2, nothing saved                            |
-| `kia memory extract --yes`                                          | Saved 2 candidates; second run found none                           |
-| `kia memory delete <id>`                                            | Deleted; missing id exit 1                                          |
-| `kia memory search persian`                                         | Keyword search still finds the saved memory                         |
-| `kia memory search persian --semantic`                              | Provider error, `ollama serve` hint, keyword note, exit 1           |
-| `kia memory index`                                                  | Same error path, exit 1 (Ollama not installed)                      |
-| `kia memory index --embed-model name`                               | Same error path, exit 1                                             |
-| `kia models loaded                                                  | load                                                                | unload`    | Server-down error with `Start Ollama` hint, exit 1 |
-| `kia models load x --keep-alive forever`                            | Refused before any request, exit 1                                  |
-| `kia models load` (no name)                                         | Usage text, exit 2                                                  |
-| `kia plugins` (disabled plugin)                                     | Listed `demo` as disabled with 1 skill and 1 hook                   |
-| `kia skills` (disabled plugin)                                      | Listed only user and workspace skills                               |
-| `kia plugins enable/disable demo`                                   | Plugin skill appeared and disappeared from `kia skills`             |
-| `kia skills show demo-skill`                                        | Printed name, description, and body                                 |
-| `kia skills show nope`, `plugins enable nope`                       | Not found, exit 1                                                   |
-| `kia plugins foo`                                                   | Usage text, exit 2                                                  |
-| `kia media image "a red cat"`                                       | Queued the job, exit 0                                              |
-| `kia media run` (default backend `none`)                            | Job failed `unsupported`, clear message and hint, exit 1            |
-| `kia media image/edit/understand/audio --run --backend fake`        | Done; fake SVG files in `$KIA_HOME/artifacts`, `[fake ...]` text    |
-| `kia media understand nope.png --run --backend fake`                | Failed `not_found`, exit 1                                          |
-| `kia media video "a river" --run --backend fake`                    | Failed `unsupported`, exit 1                                        |
-| `kia media cancel <id>` / `cancel nope`                             | Cancelled (exit 0) / not found (exit 1)                             |
-| `kia media run --backend magic`, `kia media foo`, `kia media image` | Usage text, exit 2                                                  |
+`apps/cloud-api/test/auth.test.ts` covers: wrong password and unknown email
+401, missing fields 400, login tokens on model endpoints and `/v1/auth/me`,
+session list with `current`, refresh rotation, logout, revoke one device while
+another keeps working, account API keys and revoke, platform key has no
+sessions, 10 failed logins -> 429, login without an account store -> 503, and
+a `CloudProvider` client with a session access token.
 
-## Native engine and learning manual checks (temp `KIA_HOME`, real local models)
+## Gateway tests (`apps/cloud-api/test/gateway.test.ts`)
 
-| Command / check                                                       | Result                                                                                                  |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Engine runtime + models                                               | llama.cpp `b13885` binary; Qwen2.5 0.5B Instruct and Nomic Embed v1.5 GGUF installed in temp `KIA_HOME` |
-| `kia engine status`, `kia models`, `kia doctor`                       | Runtime and 2 models reported; schema 4; all ok                                                         |
-| `llama-server` started by Kia                                         | Chat returned "سلام، به خوب!"; embeddings returned two 768-dim vectors                                   |
-| `kia learn add project` + `sync`                                      | `+2 new, 2 embedded`; second sync `+0 new, 2 unchanged`                                                 |
-| `kia learn search "KiaDot code name"`                                 | Found the README chunk (keyword)                                                                        |
-| `kia learn search "what is the project called" --semantic`            | Found the same chunk (semantic score 0.586)                                                             |
-| `kia learn index`, `learn status`, `learn export`                     | 0 pending embeddings; runs listed; JSONL had 2 chunks and 1 conversation pair                           |
-| `kia learn daemon --interval 10`                                      | Ran a cycle and logged the summary                                                                      |
-| `kia ask "…code name of this project?" --model qwen2.5-0.5b-instruct` | Answered "The code name of this project is KiaDot." from learned knowledge, no Ollama                   |
+Covered against an in-memory database and `FakeProvider`:
 
-## Not tested (blocked or out of scope)
+- Health without a key; missing or wrong key gives 401 `unauthorized` with
+  `x-kia-request-id`.
+- `/v1/models` lists backend models with capabilities.
+- `/v1/chat/stream` SSE: text deltas, `done`, `[DONE]`; tool-call event without
+  execution; one usage event per stream.
+- Invalid JSON, empty messages, bad tool shape -> 400; unknown model -> 404;
+  embedding model on chat and chat model on embeddings -> 400; embedding batch
+  over 64 texts -> 400.
+- `/v1/embeddings` returns vectors and records usage.
+- Monthly token quota -> 402 per tenant; other tenant not blocked.
+- Rate limit per tenant -> 429; window reset; other tenant not limited.
+- A `CloudProvider` client against the gateway: health, models, chat,
+  embeddings, bad key (`unauthorized`), unknown model (`model_not_found`).
+- A provider error in the stream becomes an SSE `error` event.
+- `DevEchoProvider` answers carry the `[dev-echo]` marker and state that no
+  model runs.
 
-| Area                                          | Status                                                                     | Reason                                                                    |
-| --------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Real Ollama inference (`kia chat`, `kia ask`) | Not tested                                                                 | Ollama is not installed; native engine tested instead                     |
-| Tauri desktop build                           | Blocked                                                                    | Rust not installed                                                        |
-| Desktop UI with a real model                  | Not tested                                                                 | API tested; browser chat not re-run with 0.5B                             |
-| Brand Book visual match                       | Blocked                                                                    | Brand Book delivered at 256 × 1600                                        |
-| GitHub Actions CI on GitHub                   | Not tested                                                                 | Pushed from a worktree; no run result read yet                            |
-| Optional MLX fine-tuning (`kia train`)        | Implemented; unit-tested with fake trainer, real MLX run not verified here | Turns `kia learn export` JSONL into a LoRA adapter, fused model, and GGUF |
-| Automatic weight fine-tuning                  | Not built                                                                  | Learning grows knowledge and exports JSONL                                |
-| Engine runtime/model download via CLI         | Unit-tested manager; real runtime and models were pre-fetched for the run  |
+## Real HTTP smoke run: gateway dev server + CLI
+
+`KIA_CLOUD_KEYS=devkey:dev KIA_CLOUD_PORT=18990 bun apps/cloud-api/src/main.ts`
+with a temporary `KIA_HOME`, then the CLI with `KIA_CLOUD_API_URL` and
+`KIA_CLOUD_API_KEY=devkey`:
+
+| Command                               | Result                                                                                                                                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| gateway start                         | `Backend: dev-echo (development echo, no model)`, schema 5, `cloud.sqlite`                                                                                                                                                                     |
+| `kia doctor`                          | `[ok] Cloud API: cloud 0.1.0 at http://127.0.0.1:18990`, `[ok] Models: 2 available`, exit 0                                                                                                                                                    |
+| `kia models`                          | `dev-echo-chat` (tools no, context 4096), `dev-echo-embed` (embedding yes)                                                                                                                                                                     |
+| `kia ask "سلام" --model dev-echo-chat` | `[dev-echo] No model is running on this gateway. You said: سلام`, exit 0                                                                                                                                                                        |
+| `kia ask` with a wrong key            | sign-in error from `CloudProvider`                                                                                                                                                                                                             |
+| account run                           | `admin create-user` + `create-key` ok; login returned tokens (hidden); `/v1/auth/me` returned the user; CLI `doctor` and `ask` worked with the access token; refresh returned new tokens and the old access token gave 401; wrong password 401 |
+
+The server was stopped after the run. This proves the real HTTP path, auth,
+SSE streaming, tenant scope and error mapping. The backend was an echo, so this
+is **not** evidence of a real model answer.
+
+## Cloud provider tests (`packages/providers/test/cloud.test.ts`)
+
+Covered with fetch stubs:
+
+- SSE stream: text deltas, tool call, done with usage; request headers
+  (`authorization`, `x-kia-request-id`, `accept`) and body (messages, tools,
+  temperature, maxTokens, stream).
+- `chat()` collects text and tool calls.
+- Transport failure → `provider_unavailable` with a `kia doctor` hint.
+- HTTP 401/403 → `unauthorized`, 402 → `quota_exceeded`, 404 → `model_not_found`,
+  429 → `rate_limited`, 400 → `invalid_request`, 500/503 → `provider_unavailable`.
+- In-stream error event → error event with the given code.
+- Caller abort → `cancelled`.
+- `/v1/models` capability mapping; `/v1/embeddings` request, validation, empty
+  input; `/v1/health`; no `Authorization` header when no key is set.
+
+Fake gateway only. **No real cloud model call was made.**
+
+## Manual smoke runs (cloud path, no server)
+
+| Command                                                  | Result                                                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `KIA_CLOUD_API_URL=http://127.0.0.1:9 kia doctor`        | `[fail] Cloud API: Could not reach the Kia.AI cloud API. Check your internet connection and the service address, then run \`kia doctor\`.` |
+| `KIA_CLOUD_API_URL=http://127.0.0.1:9 kia models`        | same normalized error, exit 1                                                                                                              |
+| `KIA_CLOUD_API_URL=http://127.0.0.1:9 kia models pull x` | explains that pull/remove/load/unload apply to the local development engine only                                                           |
+| `kia help`                                               | lists `KIA_CLOUD_API_URL`, `KIA_CLOUD_API_KEY`, `KIA_PROVIDER`                                                                             |
+
+## Manual smoke run against a local mock gateway (not a real model)
+
+A temporary Bun HTTP server on `127.0.0.1:18999` answered `/v1/health`,
+`/v1/models`, and `/v1/chat/stream` (two Persian SSE text events, done with
+usage, `[DONE]`). Results with `KIA_CLOUD_API_URL=http://127.0.0.1:18999`:
+
+| Command                          | Result                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `kia doctor`                     | `[ok] Cloud API: cloud 0.1.0-mock at http://127.0.0.1:18999`, `[ok] Models: 1 available`, exit 0 |
+| `kia models`                     | lists `kia-chat`, context 32768, tools yes                                                       |
+| `kia ask "سلام" --model kia-chat` | printed `سلام از سرویس ابری`, exit 0                                                              |
+| `kia ask` with a wrong key       | `The Kia.AI cloud API did not accept your sign-in. Set KIA_CLOUD_API_KEY...`                     |
+
+This proves the client HTTP path, bearer auth, SSE parsing, and error mapping.
+It does **not** prove real remote inference; the mock server was deleted after
+the run.
+
+## Not tested
+
+- Real remote model chat and streaming, cancellation against a live gateway.
+- Real cloud embeddings and re-indexing.
+- Remote training, model registry, artifact integrity.
+- Tenant isolation (no cloud service exists).
+- Windows and macOS installers; Tauri shell.
+- Local engine end-to-end run was verified in an earlier session, not re-run
+  in this change set.

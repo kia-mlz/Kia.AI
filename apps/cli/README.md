@@ -13,11 +13,20 @@ bun apps/cli/src/main.ts chat --workspace ~/code/my-project --mode ask --model l
 bun apps/cli/src/main.ts ask "List the files in this project" --workspace .
 ```
 
-Install a model first (one time, with Ollama running):
+## Backends
+
+- **Cloud (product path):** set `KIA_CLOUD_API_URL` and `KIA_CLOUD_API_KEY`.
+  Chat, tools, and embeddings then use the Kia.AI cloud API gateway
+  (`packages/providers/src/cloud.ts`, contract `v1`).
+- **Local development engine:** used when `KIA_CLOUD_API_URL` is not set, or
+  with `KIA_PROVIDER=native`. Install it once:
 
 ```bash
-ollama pull llama3.2:3b
+bun apps/cli/src/main.ts engine install --yes
+bun apps/cli/src/main.ts models pull qwen2.5-3b-instruct --yes
 ```
+
+Ollama is not supported.
 
 ## Commands
 
@@ -25,12 +34,12 @@ ollama pull llama3.2:3b
 | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `chat`                                            | Interactive chat with streaming and tool approvals                                 |
 | `ask <text...>`                                   | One task, one answer, then exit                                                    |
-| `models`                                          | List models on the local Ollama server with capabilities                           |
-| `models pull <name>`                              | Download a model after a fit and disk check and your consent (`--yes`)             |
-| `models remove <name>`                            | Remove a model after your confirmation (`--yes`)                                   |
-| `models loaded`                                   | Show models in memory with real memory use                                         |
-| `models load <name>`                              | Load an installed model into memory (`--keep-alive 5m`)                            |
-| `models unload <name>`                            | Remove a model from memory; files stay on disk                                     |
+| `models`                                          | Cloud: list models the service offers. Local dev engine: installed models + fit    |
+| `models pull <name>`                              | Local dev engine only: download after a fit and disk check and consent (`--yes`)   |
+| `models remove <name>`                            | Local dev engine only: remove after confirmation (`--yes`)                         |
+| `models loaded`                                   | Local dev engine only: models in memory with real memory use                       |
+| `models load <name>`                              | Local dev engine only: load an installed model (`--keep-alive 5m`)                 |
+| `models unload <name>`                            | Local dev engine only: remove a model from memory; files stay on disk              |
 | `tests [name]`                                    | List detected project test commands; add `--run [--yes] [--timeout ms]` to run one |
 | `git status`                                      | Show changed files in the workspace                                                |
 | `git suggest`                                     | Suggest a commit message from the changed files                                    |
@@ -58,23 +67,25 @@ ollama pull llama3.2:3b
 | `media cancel <id>`                               | Cancel a queued media job                                                          |
 | `backup`                                          | Write a consistent database backup to `~/.kia/backups`                             |
 | `restore <file>`                                  | Restore the database from a backup                                                 |
-| `doctor`                                          | Check database, workspace, and model server                                        |
+| `doctor`                                          | Check database, workspace, and the cloud API or local engine                       |
 | `help`, `version`                                 | Usage and version                                                                  |
 
 ## Options and environment
 
-| Item            | Default                                                                   |
-| --------------- | ------------------------------------------------------------------------- |
-| `--model`       | setting `model`, `KIA_MODEL`, else `llama3.2:3b`                          |
-| `--semantic`    | Search memories by meaning (needs a local embedding model)                |
-| `--embed-model` | setting `memory.embeddingModel`, else `nomic-embed-text`                  |
-| `--keep-alive`  | `5m`; how long a loaded model stays in memory (`kia models load`)         |
-| `--backend`     | setting `media.backend`, else `none` (`none` = no backend, `fake` = test) |
-| `--mode`        | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)                        |
-| `--workspace`   | current folder                                                            |
-| `--session`     | new session                                                               |
-| `KIA_HOME`      | `~/.kia`                                                                  |
-| `OLLAMA_HOST`   | `http://127.0.0.1:11434`                                                  |
+| Item                | Default                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `--model`           | setting `model`, `KIA_MODEL`, else `kia-chat` (cloud) or `qwen2.5-3b-instruct` (local engine) |
+| `--semantic`        | Search memories by meaning (uses the active backend's embeddings)                             |
+| `--embed-model`     | setting `memory.embeddingModel`, else `nomic-embed-text`                                      |
+| `--keep-alive`      | `5m`; how long a loaded model stays in memory (`kia models load`)                             |
+| `--backend`         | setting `media.backend`, else `none` (`none` = no backend, `fake` = test)                     |
+| `--mode`            | `ask` (`suggest`, `ask`, `auto-edit`, `full-auto`)                                            |
+| `--workspace`       | current folder                                                                                |
+| `--session`         | new session                                                                                   |
+| `KIA_HOME`          | `~/.kia`                                                                                      |
+| `KIA_CLOUD_API_URL` | unset; when set, the cloud backend is used                                                    |
+| `KIA_CLOUD_API_KEY` | unset; bearer key for the cloud backend                                                       |
+| `KIA_PROVIDER`      | `cloud`, `native` (local dev engine), or `fake`                                               |
 
 ## Chat commands
 
@@ -102,11 +113,11 @@ ollama pull llama3.2:3b
   token is never suggested or saved.
 - `kia memory extract` scans a saved session and asks before saving. Without a
   terminal it needs `--yes`.
-- `kia memory search <text> --semantic` searches by meaning with a local
-  embedding model on Ollama. It builds missing vectors first. Install the model
-  yourself, for example `ollama pull nomic-embed-text`; Kia.AI never downloads
-  it. If the model server is down or the model is missing, the command prints
-  the reason and says that keyword search still works.
+- `kia memory search <text> --semantic` searches by meaning with the active
+  backend's embedding model (cloud when configured, local engine otherwise).
+  It builds missing vectors first. If the backend is down or the model is
+  missing, the command prints the reason and says that keyword search still
+  works.
 
 ## Extensions (skills, MCP, hooks, plugins)
 

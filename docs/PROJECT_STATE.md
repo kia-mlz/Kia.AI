@@ -4,171 +4,103 @@ Updated: 2027-01-01
 
 ## Current phase
 
-Phase 7 done (`@kia/coding`: diff preview, approved file changes, project test
-detection and runs, git branch and commit help; CLI `kia tests` and `kia git`),
-memory extraction done (`@kia/memory`, `kia memory`), optional semantic
-memory search done (`EmbeddingProvider`, schema v2, `kia memory index`,
-`kia memory search --semantic`), model load/unload with measured memory done
-(`kia models loaded|load|unload`), Phase 8 done (`@kia/extensions`:
-skills, MCP tools, hooks, disabled-by-default plugins, `kia skills|plugins`),
-and Phase 9 done (`@kia/media`: media backend interfaces, fake and unavailable
-backends, SQLite media queue, `kia media`).
-Phase 5 started from the KiaDot brand book image: `apps/desktop` has the
-KiaDot tokens, a React + Vite UI (chat, brand, settings), and a local Bun API
-server. The Tauri shell, token streaming, and approval dialog remain.
-The built-in native engine is now implemented (`@kia/engine`: llama.cpp runtime
-plus GGUF models, default provider, no Ollama needed), and the continuous
-learning loop is implemented (`@kia/learning`: project/GitHub/web sources,
-chunks, embeddings, recall into chat, training data export, auto loop).
-Optional manual MLX fine-tuning is implemented (`@kia/training`, `kia train`:
-setup, prepare, LoRA train, fuse, GGUF export, install) and custom GGUFs in the
-models folder are selectable local models.
-Next: rest of Phase 5 and Phase 10 proposals/rollback; automatic scheduled training.
+V4 cloud-first transition, Phase 0 (audit) and the client-side cloud adapter
+are done. The cloud services themselves (API gateway, remote inference,
+PostgreSQL/pgvector, object store, queue, workers) are **not built** and need an
+approved cloud account and budget first.
 
-## Completed
+Done in this change set:
 
-- Phase 0: audit (`docs/PHASE-0-AUDIT.md`, this file corrects one finding:
-  the brand book assets were not in the delivered ZIP).
-- Phase 1: foundation (`docs/phases/PHASE-1.md`). `.github/workflows/ci.yml`
-  was claimed in that report but absent from the archive; it was added.
-- Phase 2: providers (`docs/phases/PHASE-2.md`).
-- Phase 3: agent runtime (`docs/phases/PHASE-3.md`).
-- Phase 4: permissions and tools (`docs/phases/PHASE-4.md`).
-- Phase 6: SQLite storage, migrations, memory records, audit sink, backup and
-  restore, CLI app (`docs/phases/PHASE-6.md`, `apps/cli/README.md`).
-- Model Manager: hardware detection, resource profiles, fit report, consent
-  pull, removal (`docs/phases/MODEL-MANAGER.md`).
-- Phase 7: coding workflow (`docs/phases/PHASE-7.md`).
-- Memory extraction: rule-based candidates from user messages, secret filter,
-  deduplication, `off`/`ask`/`auto` modes, CLI `kia memory`
-  (`docs/phases/MEMORY-EXTRACTION.md`).
-- Semantic memory search: optional local embeddings (`OllamaProvider.embed`),
-  schema v2 `memory_embeddings`, `MemoryEmbeddingStore`, `indexMemories`,
-  `semanticSearch`, `kia memory index|search --semantic`
-  (`docs/phases/SEMANTIC-MEMORY.md`).
-- Model load/unload and measured memory use: `ModelManager.loaded/load/unload`,
-  `kia models loaded|load|unload`, `--keep-alive`
-  (`docs/phases/MODEL-RUNTIME.md`).
-- Phase 8: `@kia/extensions` with skills, MCP stdio tools, `pre_tool_use`
-  hooks, plugin discovery with explicit enable, and CLI `kia skills` and
-  `kia plugins` (`docs/phases/PHASE-8.md`).
-- Phase 9: `@kia/media` with `MediaBackend` interfaces for image
-  understanding, image generation, image edit, audio transcription, and video
-  generation; `none` and `fake` backends; schema v3 `media_jobs` queue with
-  audit records; CLI `kia media` (`docs/phases/PHASE-9.md`).
-- Phase 5 (UI part): KiaDot color tokens sampled from the Brand Book image,
-  React 19 + Vite desktop UI in `apps/desktop` (chat, brand kit, settings,
-  RTL Persian, light and dark), local Bun API using the same packages as the
-  CLI (`docs/phases/PHASE-5.md`).
-- Native engine: `@kia/engine` with bundled llama.cpp runtime manager, GGUF
-  model catalog and consent-gated downloads, and `NativeProvider` (streaming
-  chat with tool calls, embeddings). CLI `kia engine`, `kia models`, `kia doctor`,
-  chat/ask, and the desktop API server use it by default; Ollama is optional
-  (`docs/phases/NATIVE-ENGINE.md`).
-- Continuous learning: `@kia/learning` with project/GitHub/web/note sources,
-  chunking, secret filter, embeddings, keyword and semantic recall, system
-  prompt context, JSONL export, `LearningScheduler`, schema v4 knowledge
-  tables, and CLI `kia learn` (`docs/phases/CONTINUOUS-LEARNING.md`).
+- Phase 0 audit: `docs/PHASE-0-AUDIT-CLOUD.md`.
+- Cloud architecture, decisions, cost model, security, data flow, inference:
+  `docs/CLOUD_ARCHITECTURE.md`, `docs/ARCHITECTURE_DECISIONS.md`,
+  `docs/CLOUD_COST_MODEL.md`, `docs/SECURITY_BOUNDARIES.md`,
+  `docs/DATA_FLOW.md`, `docs/INFERENCE_AND_MODEL_SERVING.md`.
+- `CloudProvider` in `@kia/providers`: HTTPS/SSE client for the `v1` gateway
+  contract (chat stream, tool calls, cancellation, embeddings, models, health).
+- **Ollama removed completely**: adapter, `ModelManager` (pull/load/unload over
+  the Ollama API), CLI and desktop wiring, help text, docs, site.
+- CLI and desktop API select the cloud backend when `KIA_CLOUD_API_URL` is set
+  and fall back to the local llama.cpp engine as development mode.
+- Cloud API gateway development server (`apps/cloud-api`, contract `v1`):
+  bearer API keys from env, tenant scope, rate limits, monthly token quota,
+  request validation, SSE chat stream, embeddings, usage events. Backend is a
+  marked echo (`dev-echo`) or the local engine (`native`).
+- Storage schema v5: `usage_events` table and `UsageStore` (tokens per request
+- Accounts and sessions (schema v6): `AuthStore` with Argon2id passwords, hashed
+  API keys, 15-minute access tokens, 30-day rotating refresh tokens, per-device
+  sessions with list/revoke, and `apps/cloud-api/src/admin.ts` for operator
+  tasks. Gateway endpoints: `/v1/auth/login`, `/v1/auth/refresh`,
+  `/v1/auth/logout`, `/v1/auth/me`, `/v1/auth/sessions`, `DELETE
+  /v1/auth/sessions/<id>`; 10 failed logins per email per 15 minutes return 429.
+  per tenant).
 
-## Verified checks (macOS Apple Silicon, Bun 1.5.0)
+Previous local-first work (kept): agent runtime, permissions, tools, coding
+workflow, SQLite storage, memory extraction, semantic search, skills/MCP/hooks/
+plugins, media interfaces, local engine (`@kia/engine`), continuous learning
+(`@kia/learning`), optional manual MLX fine-tuning (`@kia/training`), KiaDot
+desktop UI (React + Vite) with a local Bun API server.
 
-- `bun install`: ok
-- `bun run typecheck`: ok
-- `bun run lint`: ok
-- `bun test`: 233 passed, 0 failed (16 files)
-- `bun run build`: 15 packages built (includes the Vite desktop UI)
-- Schema: latest version 4 (older databases migrate in place).
-- Native engine real run on this Mac: llama.cpp b13885 runtime and Qwen2.5
-  0.5B + Nomic Embed v1.5 models in a temp `KIA_HOME`; streaming chat and
-  768-dim embeddings worked; `kia ask` answered from learned project
-  knowledge with no Ollama.
-- Continuous learning real run: project sync (+2 chunks, 2 embedded), keyword
-  and semantic search, daemon cycle, export JSONL.
-- Desktop UI checked in the local browser: Chat, Brand, and Settings screens
-  render with no console errors; API returns real status and provider errors.
-- CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
-  `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
-  Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
-  `kia git status|suggest|branch|commit -m` in a temp repository.
-  Memory manual runs in a temp `KIA_HOME`: `kia memory mode`, `add` (saved,
-  duplicate, secret refused), `list`, `search`, `extract` (no `--yes` exit 2,
-  `--yes` saved 2, again none), `delete`.
-  Semantic manual runs: keyword `search` unchanged; `search --semantic`,
-  `index`, and `index --embed-model missing-model` print the provider error,
-  the `ollama serve` hint, and the keyword fallback note, exit 1 (Ollama not
-  installed).
-- Local mirror: first run cloned `origin`, second run updated it, `main` =
-  `5856928`. The LaunchAgent loaded and ran through `launchctl`.
+## Verified checks (macOS arm64, Bun 1.5.0, commit after `c8d0abf`)
 
-Compatibility note: `Not tested` below still applies to real model runs.
+- `bun run typecheck`: pass
+- `bun run lint`: pass (193 files)
+- `bun test`: **261 pass, 0 fail** (23 files)
+- `bun run build`: pass (packages plus Vite desktop bundle built)
+- Cloud path smoke with no server (`KIA_CLOUD_API_URL=http://127.0.0.1:9`):
+  `kia doctor` prints `[fail] Cloud API: Could not reach the Kia.AI cloud API...`;
+  `kia models` prints the normalized error; `kia models pull x` explains that
+  pull is for the local development engine only.
+- Gateway dev server over real HTTP (`bun apps/cloud-api/src/main.ts`, echo
+  backend) with the CLI client: `kia doctor` ok (`cloud 0.1.0`, 2 models),
+  `kia models` lists `dev-echo-chat`/`dev-echo-embed`, `kia ask "سلام"` prints
+  the `[dev-echo]` answer, a wrong key gives the sign-in error.
+- Accounts smoke over real HTTP: admin `create-user` and `create-key`; gateway
+  login; `/v1/auth/me`; CLI `doctor` and `ask` with the session access token;
+  refresh rotation (old access token then 401); wrong password 401.
+- Not tested: a real cloud model reply (no GPU service), cloud embeddings from
+  a real model, production auth, PostgreSQL, Windows/macOS packaging.
 
 ## Known bugs and gaps
 
-- Real Ollama was not tested; the default native engine is tested end to end
-  with a real local model. The 3B model was not downloaded here (only 0.5B).
-- Model weights are not fine-tuned automatically: learning grows the local
-  knowledge base and exports training data (`kia learn export`). Fine-tuning
-  is an optional manual MLX path (`kia train`, Apple Silicon only); real MLX
-  training is not verified in this workspace's automated tests.
-- The Brand Book arrived as a 256 × 1600 image. Colors are sampled from it;
-  text rules and the exact logo shape are not readable.
-- The Tauri desktop shell needs Rust and is not built yet. The UI runs as a
-  local web app (`apps/desktop`).
-- CI workflow has not run on GitHub (no remote in this sandbox).
+- The gateway is a development server: accounts and usage events live in
+  SQLite, there is no TLS, no email verification or password reset, and
+  platform keys from `KIA_CLOUD_KEYS` bypass user accounts.
+  user accounts/sessions/refresh tokens, SQLite usage events, no TLS.
+- No remote inference service yet: the dev gateway backend is an echo or the
+  local engine, not a cloud GPU deployment.
+- No PostgreSQL/pgvector, object store, queue, or background workers.
+- GitHub account is a personal User account: GitHub-hosted GPU larger runners
+  are not available. A separate cloud GPU provider is required (approval first).
+- Desktop: no Tauri shell, no token streaming, tools that need permission are
+  denied (no approval dialog). Client is not yet a thin cloud client.
+- Brand: official logo asset is missing; the current mark approximates a
+  low-resolution brand image.
+- Local MLX fine-tuning (`kia train`) is a manual Apple-Silicon experiment and
+  not the V4 training path.
+- CI runs only on `ubuntu-latest`; no Windows/macOS matrix yet; Actions are not
+  pinned to commit SHAs.
+- Usage/cost accounting is not implemented (no `usage_events`).
 
-## Pending decisions
+## Pending decisions and blockers (need user approval)
 
-1. Phase 5 (desktop): the React UI and KiaDot tokens exist in `apps/desktop`.
-   The Tauri shell waits for Rust. The CLI is still the main app for now.
-2. Semantic memory: local embeddings now work through the built-in engine
-   with `nomic-embed-text-v1.5` (the old `nomic-embed-text` name maps to it).
-3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
-4. Remote GitHub mirror to a second repository: not set up. The user has no
-   second repository yet; the local mirror below covers this for now.
+1. Cloud provider, region, credentials, and monthly spending ceiling. Accounts
+   exist only in the local dev SQLite store so far.
+2. Host for the API gateway / application service and the GPU inference worker
+   (the gateway dev server runs locally; production hosting is not set up).
+3. PostgreSQL + pgvector and object store provisioning and backup policy.
+4. Official brand assets; Apple Developer ID / Windows signing certificate.
+5. Decision if GitHub larger runners are wanted (would need a GitHub
+   organization on Team/Enterprise Cloud; not recommended for this stage).
 
 ## Publishing rule
 
-After every change, commit the content of the `Kia.AI/` folder as the root of
-the repository and push it to `main` at
-`https://github.com/kia-mlz/Kia.AI.git`. Run `bun run check` before the push.
-Never commit `node_modules`, `dist`, databases, or `.env` files.
+After every change, commit the content of the workspace root and push to
+`main` at `https://github.com/kia-mlz/Kia.AI.git` only with explicit
+authorization. Run `bun run check` before the push. Never commit `node_modules`,
+`dist`, databases, model weights, datasets, or `.env` files.
 
 ## GitHub Pages and Deployments
 
 - `.github/workflows/pages.yml` publishes `site/` with GitHub Pages on every
-  push to `main` (and on manual run). It uses the `github-pages` environment,
-  so a successful run shows on the GitHub Deployments page.
-- State: the first run failed at `actions/configure-pages` because Pages is
-  still off (checked on 2027-01-01). A failed `github-pages` deployment is
-  listed.
-- One-time setting on GitHub: Settings → Pages → Build and deployment →
-  Source: GitHub Actions. Until this is on, the workflow fails at the Pages
-  steps. After it is on, run the workflow again (push or Actions → Pages →
-  Run workflow).
-
-## Local mirror (macOS)
-
-- `scripts/mirror.sh` keeps a bare mirror of `origin` at
-  `~/.kia/mirror/Kia.AI.git` (override with `KIA_MIRROR_DIR`). It clones on the
-  first run, then runs `git remote update --prune`. It log to
-  `~/.kia/mirror.log`.
-- `bun run mirror` runs the script by hand.
-- A user LaunchAgent `com.kiadot.kia-mirror`
-  (`~/Library/LaunchAgents/com.kiadot.kia-mirror.plist`) runs every 300
-  seconds and at login. It first updates the mirror, then runs the current
-  `scripts/mirror.sh` from the mirror's `main` branch with
-  `KIA_MIRROR_SKIP_FETCH=1`. There is no installed copy of the script: a
-  change to `scripts/mirror.sh` on `main` is used on the next run. Check it
-  with `launchctl list | grep kia-mirror`. Remove it with
-  `launchctl bootout gui/$(id -u)/com.kiadot.kia-mirror`.
-- The mirror is read-only for the workflow: Kia.AI pushes only to `origin`.
-  It updates from GitHub within five minutes after a push.
-
-## Next actions
-
-1. Set up a remote mirror when the user has a second repository.
-2. Optional model-assisted memory extraction on top of the rule-based one.
-3. Hybrid ranking (keyword plus semantic score) if wanted.
-4. Rest of Phase 5: Tauri shell, token streaming, tool approval dialog.
-5. Phase 10: evolution (trajectories, proposals, checks, rollback).
-6. A real local media backend adapter when one is chosen (image, speech).
+  push to `main` (and on manual run).

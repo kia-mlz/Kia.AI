@@ -1,0 +1,18 @@
+{
+  "name": "@kia/cloud-api",
+  "version": "0.1.0",
+  "description": "Kia.AI cloud API gateway (contract v1): authentication, tenant scope, quotas, usage events, and the SSE chat stream. Development server; production deployment is not built.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@kia/engine": "workspace:*",
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
+    "@kia/storage": "workspace:*"
+  },
+  "scripts": {
+    "start": "bun run src/main.ts",
+    "build": "bun build src/main.ts --outdir dist --target bun"
+  }
+}

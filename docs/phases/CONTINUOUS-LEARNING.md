@@ -1,5 +1,9 @@
 # Continuous Learning — Local Knowledge Loop
 
+> Historical record. Ollama support was removed and the architecture became
+> cloud-first in the V4 change (see `docs/PHASE-0-AUDIT-CLOUD.md`). Text below
+> describes the state at the time it was written.
+
 Date: 2027-01-01
 
 ## Objective
