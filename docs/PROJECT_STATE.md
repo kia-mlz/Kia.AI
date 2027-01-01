@@ -95,10 +95,20 @@ desktop UI (React + Vite) with a local Bun API server.
 
 ## Publishing rule
 
-After every change, commit the content of the workspace root and push to
-`main` at `https://github.com/kia-mlz/Kia.AI.git` only with explicit
-authorization. Run `bun run check` before the push. Never commit `node_modules`,
-`dist`, databases, model weights, datasets, or `.env` files.
+Per Master Prompt V4.1, section 0.1, every verified change set is committed
+directly on `main` and pushed to `origin/main`
+(`https://github.com/kia-mlz/Kia.AI.git`) before the next change set starts.
+Run local checks (`bun run check` for code changes) before the push. Verify
+that the remote `main` SHA equals the local commit and that the CI workflow
+for that commit passes. Never force-push. Never commit `node_modules`, `dist`,
+databases, model weights, datasets, or `.env` files.
+
+## Delivery log (V4.1 direct-main workflow)
+
+| Date | Local commit | `origin/main` after push | CI result for that commit | Note |
+| --- | --- | --- | --- | --- |
+| 2027-01-01 | `daf5af541a18ab4764c16788616acb86f2f6b331` | `daf5af541a18ab4764c16788616acb86f2f6b331` (verified) | CI `check` failed at `bun test`; `audit` passed | First cloud-first change set: cloud provider, Ollama removal, gateway dev server, usage/auth storage, docs. Local `bun run check` passed (261 tests). Remote failure was 5 MLX trainer tests that expect macOS on Apple Silicon and fail on the Linux runner (pre-existing, from `c8d0abf`). |
+| 2027-01-01 | `2305e27767d98c2e54010909088306b01492c67c` | `2305e27767d98c2e54010909088306b01492c67c` (verified) | `check` success, `deploy` success, `audit` success | Corrective change set: MLX trainer tests inject a darwin/arm64 platform override, so they run on every OS. Local `bun test packages/training` 14 pass, lint and typecheck pass. |
 
 ## GitHub Pages and Deployments
 
