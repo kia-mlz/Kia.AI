@@ -19,7 +19,9 @@
       "dependencies": {
         "@kia/agent-runtime": "workspace:*",
         "@kia/coding": "workspace:*",
+        "@kia/engine": "workspace:*",
         "@kia/extensions": "workspace:*",
+        "@kia/learning": "workspace:*",
         "@kia/media": "workspace:*",
         "@kia/memory": "workspace:*",
         "@kia/models": "workspace:*",
@@ -35,6 +37,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@kia/agent-runtime": "workspace:*",
+        "@kia/engine": "workspace:*",
+        "@kia/learning": "workspace:*",
         "@kia/permissions": "workspace:*",
         "@kia/providers": "workspace:*",
         "@kia/shared": "workspace:*",
@@ -69,6 +73,15 @@
         "@kia/tools": "workspace:*",
       },
     },
+    "packages/engine": {
+      "name": "@kia/engine",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/models": "workspace:*",
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+      },
+    },
     "packages/extensions": {
       "name": "@kia/extensions",
       "version": "0.1.0",
@@ -77,6 +90,16 @@
         "@kia/shared": "workspace:*",
         "@kia/storage": "workspace:*",
         "@kia/tools": "workspace:*",
+      },
+    },
+    "packages/learning": {
+      "name": "@kia/learning",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/memory": "workspace:*",
+        "@kia/providers": "workspace:*",
+        "@kia/shared": "workspace:*",
+        "@kia/storage": "workspace:*",
       },
     },
     "packages/media": {
@@ -274,7 +297,11 @@
 
     "@kia/desktop": ["@kia/desktop@workspace:apps/desktop"],
 
+    "@kia/engine": ["@kia/engine@workspace:packages/engine"],
+
     "@kia/extensions": ["@kia/extensions@workspace:packages/extensions"],
+
+    "@kia/learning": ["@kia/learning@workspace:packages/learning"],
 
     "@kia/media": ["@kia/media@workspace:packages/media"],
 

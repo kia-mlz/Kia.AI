@@ -23,6 +23,8 @@ export interface ChatRunnerOptions {
   permissionGate?: PermissionGate;
   /** Extra system prompt text, such as workspace and mode notes. */
   systemPrompt?: string;
+  /** Optional recall hook: returns extra system context for a task (learned knowledge). */
+  contextProvider?: (task: string) => Promise<string>;
   /** Audit destination. Defaults to the SQLite audit log. */
   audit?: AuditSink;
   /** Extra tools added to the built-in workspace tools (for example `run_tests`). */
@@ -52,6 +54,7 @@ export class ChatRunner {
   private readonly registry: ToolRegistry;
   private readonly permissionGate: PermissionGate | undefined;
   private readonly systemPrompt: string;
+  private readonly contextProvider: ((task: string) => Promise<string>) | undefined;
   private readonly retryBaseMs: number | undefined;
   private mode: PermissionMode;
   private model: string;
@@ -72,6 +75,7 @@ export class ChatRunner {
       tools: [...BUILTIN_TOOLS, ...(options.extraTools ?? [])],
     });
     this.permissionGate = options.permissionGate;
+    this.contextProvider = options.contextProvider;
     this.retryBaseMs = options.retryBaseMs;
     this.systemPrompt = [
       "You are Kia.AI, a local AI assistant working inside the user's workspace.",
@@ -124,6 +128,15 @@ export class ChatRunner {
     }
     const history = this.sessions.history(this.sessionId);
     this.sessions.addMessage(this.sessionId, { role: "user", content: trimmed });
+    let systemPrompt = this.systemPrompt;
+    if (this.contextProvider) {
+      try {
+        const extra = (await this.contextProvider(trimmed)).trim();
+        if (extra.length > 0) systemPrompt = `${systemPrompt}\n\n${extra}`;
+      } catch {
+        // Recall is best-effort: a failure never blocks the answer.
+      }
+    }
 
     const recordedTools = recordingTools(this.registry, this.toolCalls, this.sessionId);
     const runtime = new AgentRuntime({
@@ -138,7 +151,7 @@ export class ChatRunner {
         task: trimmed,
         model: this.model,
         history,
-        systemPrompt: this.systemPrompt,
+        systemPrompt,
       },
       (event) => {
         if (event.type === "tool_result") {

@@ -11,7 +11,9 @@
   "dependencies": {
     "@kia/agent-runtime": "workspace:*",
     "@kia/coding": "workspace:*",
+    "@kia/engine": "workspace:*",
     "@kia/extensions": "workspace:*",
+    "@kia/learning": "workspace:*",
     "@kia/media": "workspace:*",
     "@kia/memory": "workspace:*",
     "@kia/models": "workspace:*",

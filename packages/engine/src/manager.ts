@@ -1,0 +1,412 @@
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from "node:fs";
+import { join } from "node:path";
+import { detectHardware, fitModel, formatBytes } from "@kia/models";
+import type { ModelInfo } from "@kia/providers";
+import { kiaHome } from "@kia/shared";
+import {
+  DEFAULT_ENGINE_MODEL,
+  ENGINE_MODELS,
+  type EngineModelSpec,
+  findModelSpec,
+  LLAMA_RELEASE,
+  modelInfoFor,
+  RUNTIME_ASSET,
+  RUNTIME_URL,
+} from "./catalog.ts";
+
+export type EngineErrorCode =
+  | "consent_required"
+  | "unknown_model"
+  | "not_installed"
+  | "already_installed"
+  | "incompatible"
+  | "insufficient_disk"
+  | "unsupported_platform"
+  | "download_failed"
+  | "extract_failed"
+  | "cancelled"
+  | "invalid_name";
+
+export class EngineError extends Error {
+  readonly code: EngineErrorCode;
+  readonly recovery: string;
+
+  constructor(code: EngineErrorCode, message: string, recovery?: string) {
+    super(message);
+    this.name = "EngineError";
+    this.code = code;
+    this.recovery = recovery ?? RECOVERY[code];
+  }
+}
+
+const RECOVERY: Record<EngineErrorCode, string> = {
+  consent_required: "Run the command again with --yes to confirm the download.",
+  unknown_model: "Run `kia engine list` to see the available models.",
+  not_installed: "Run `kia engine install --yes` first.",
+  already_installed: "Use `kia engine remove <model>` first.",
+  incompatible: "Pick a smaller model or a lighter resource profile.",
+  insufficient_disk: "Free disk space or pick a smaller model.",
+  unsupported_platform: "Automatic runtime install supports macOS on Apple Silicon for now.",
+  download_failed: "Check the network connection and try again.",
+  extract_failed: "Delete the engine folder and try the install again.",
+  cancelled: "Run the command again when ready.",
+  invalid_name: "Use a model id from `kia engine list`.",
+};
+
+export interface EngineProgress {
+  status: string;
+  totalBytes?: number;
+  completedBytes?: number;
+}
+
+export interface EnginePaths {
+  home: string;
+  engineDir: string;
+  runtimeDir: string;
+  binaryPath: string;
+  modelsDir: string;
+}
+
+export function enginePaths(home: string = kiaHome()): EnginePaths {
+  const engineDir = join(home, "engine");
+  const runtimeDir = join(engineDir, `llama-${LLAMA_RELEASE}`);
+  return {
+    home,
+    engineDir,
+    runtimeDir,
+    binaryPath: join(runtimeDir, "llama-server"),
+    modelsDir: join(home, "models"),
+  };
+}
+
+export interface InstalledModel {
+  spec: EngineModelSpec;
+  path: string;
+  sizeBytes: number;
+}
+
+export interface EngineStatus {
+  paths: EnginePaths;
+  runtimeInstalled: boolean;
+  runtimeVersion: string | null;
+  models: InstalledModel[];
+  availableDiskBytes?: number;
+  totalMemoryBytes?: number;
+}
+
+export interface EngineManagerOptions {
+  home?: string;
+  fetch?: typeof fetch;
+  /** Injected hardware facts for tests. */
+  hardware?: Awaited<ReturnType<typeof detectHardware>>;
+  /** Override the runtime detection (for tests). */
+  binaryPath?: string;
+}
+
+/**
+ * Owns the bundled llama.cpp runtime and GGUF model files under `~/.kia`.
+ * Downloads happen only after explicit consent and a memory and disk check.
+ */
+export class EngineManager {
+  readonly paths: EnginePaths;
+  private readonly fetchImpl: typeof fetch;
+  private hardware: Awaited<ReturnType<typeof detectHardware>> | undefined;
+  private readonly binaryOverride: string | undefined;
+
+  constructor(options: EngineManagerOptions = {}) {
+    this.paths = enginePaths(options.home);
+    this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.hardware = options.hardware;
+    this.binaryOverride = options.binaryPath;
+  }
+
+  binaryPath(): string {
+    return this.binaryOverride ?? this.paths.binaryPath;
+  }
+
+  runtimeInstalled(): boolean {
+    return existsSync(this.binaryPath());
+  }
+
+  async hardwareInfo(): Promise<Awaited<ReturnType<typeof detectHardware>>> {
+    if (!this.hardware) this.hardware = await detectHardware();
+    return this.hardware;
+  }
+
+  installedModels(): InstalledModel[] {
+    const dir = this.paths.modelsDir;
+    if (!existsSync(dir)) return [];
+    const out: InstalledModel[] = [];
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".gguf")) continue;
+      const spec = ENGINE_MODELS.find((item) => item.fileName === name);
+      if (!spec) continue;
+      const path = join(dir, name);
+      const info = statSync(path);
+      if (!info.isFile() || info.size === 0) continue;
+      out.push({ spec, path, sizeBytes: info.size });
+    }
+    return out;
+  }
+
+  installedModelInfos(): ModelInfo[] {
+    return this.installedModels().map((item) => modelInfoFor(item.spec));
+  }
+
+  findInstalled(id: string): InstalledModel | undefined {
+    const spec = findModelSpec(id);
+    if (!spec) return undefined;
+    return this.installedModels().find((item) => item.spec.id === spec.id);
+  }
+
+  async status(): Promise<EngineStatus> {
+    const hardware = await this.hardwareInfo();
+    return {
+      paths: this.paths,
+      runtimeInstalled: this.runtimeInstalled(),
+      runtimeVersion: this.runtimeInstalled() ? `llama.cpp ${LLAMA_RELEASE}` : null,
+      models: this.installedModels(),
+      ...(hardware.availableDiskBytes !== undefined
+        ? { availableDiskBytes: hardware.availableDiskBytes }
+        : {}),
+      totalMemoryBytes: hardware.totalMemoryBytes,
+    };
+  }
+
+  /** Download and unpack the llama.cpp server runtime. Needs `confirmed: true`. */
+  async installRuntime(options: {
+    confirmed: boolean;
+    onProgress?: (progress: EngineProgress) => void;
+    signal?: AbortSignal;
+  }): Promise<
+    { ok: true; binaryPath: string; version: string } | { ok: false; error: EngineError }
+  > {
+    if (options.confirmed !== true) {
+      return {
+        ok: false,
+        error: new EngineError(
+          "consent_required",
+          "Installing the model runtime downloads files from GitHub and needs your approval.",
+        ),
+      };
+    }
+    if (this.runtimeInstalled()) {
+      return { ok: true, binaryPath: this.binaryPath(), version: `llama.cpp ${LLAMA_RELEASE}` };
+    }
+    if (process.platform !== "darwin" || process.arch !== "arm64") {
+      return {
+        ok: false,
+        error: new EngineError(
+          "unsupported_platform",
+          "Automatic runtime install is only supported on macOS Apple Silicon right now.",
+        ),
+      };
+    }
+    mkdirSync(this.paths.engineDir, { recursive: true });
+    const archive = join(this.paths.engineDir, RUNTIME_ASSET);
+    const download = await this.download(RUNTIME_URL, archive, {
+      signal: options.signal,
+      ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+    });
+    if (!download.ok) return download;
+    const listed = Bun.spawnSync(["tar", "-tzf", archive]);
+    if (listed.exitCode !== 0) {
+      rmSync(archive, { force: true });
+      return {
+        ok: false,
+        error: new EngineError("extract_failed", "The runtime archive is not valid."),
+      };
+    }
+    const entries = new TextDecoder().decode(listed.stdout).split("\n").filter(Boolean);
+    for (const entry of entries) {
+      if (entry.startsWith("/") || entry.split("/").includes("..")) {
+        rmSync(archive, { force: true });
+        return {
+          ok: false,
+          error: new EngineError("extract_failed", "The runtime archive has an unsafe path."),
+        };
+      }
+    }
+    const extracted = Bun.spawnSync(["tar", "-xzf", archive, "-C", this.paths.engineDir]);
+    rmSync(archive, { force: true });
+    if (extracted.exitCode !== 0 || !this.runtimeInstalled()) {
+      return {
+        ok: false,
+        error: new EngineError("extract_failed", "The model runtime could not be unpacked."),
+      };
+    }
+    return { ok: true, binaryPath: this.binaryPath(), version: `llama.cpp ${LLAMA_RELEASE}` };
+  }
+
+  /** Download one GGUF model from the curated catalog. Needs `confirmed: true`. */
+  async pullModel(
+    id: string,
+    options: {
+      confirmed: boolean;
+      profile?: "low" | "balanced" | "high";
+      onProgress?: (progress: EngineProgress) => void;
+      signal?: AbortSignal;
+    },
+  ): Promise<{ ok: true; model: string; path: string } | { ok: false; error: EngineError }> {
+    const spec = findModelSpec(id);
+    if (!spec) {
+      return { ok: false, error: new EngineError("unknown_model", `Unknown engine model: ${id}`) };
+    }
+    if (options.confirmed !== true) {
+      return {
+        ok: false,
+        error: new EngineError(
+          "consent_required",
+          `Downloading ${spec.id} (${formatBytes(spec.sizeBytes)}) needs your approval.`,
+        ),
+      };
+    }
+    if (this.findInstalled(spec.id)) {
+      return { ok: true, model: spec.id, path: join(this.paths.modelsDir, spec.fileName) };
+    }
+    const hardware = await this.hardwareInfo();
+    const fit = fitModel(
+      modelInfoFor(spec),
+      hardware.totalMemoryBytes,
+      options.profile ?? "balanced",
+    );
+    if (fit.status === "no") {
+      return {
+        ok: false,
+        error: new EngineError("incompatible", `The model does not fit: ${fit.reasons.join(" ")}`),
+      };
+    }
+    if (
+      hardware.availableDiskBytes !== undefined &&
+      spec.sizeBytes * 1.1 > hardware.availableDiskBytes
+    ) {
+      return {
+        ok: false,
+        error: new EngineError(
+          "insufficient_disk",
+          `There is not enough free disk space for ${spec.id}.`,
+        ),
+      };
+    }
+    mkdirSync(this.paths.modelsDir, { recursive: true });
+    const target = join(this.paths.modelsDir, spec.fileName);
+    const partial = `${target}.part`;
+    const download = await this.download(spec.url, partial, {
+      signal: options.signal,
+      ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+    });
+    if (!download.ok) {
+      rmSync(partial, { force: true });
+      return download;
+    }
+    const size = existsSync(partial) ? statSync(partial).size : 0;
+    if (size === 0 || (download.contentLength !== undefined && size !== download.contentLength)) {
+      rmSync(partial, { force: true });
+      return {
+        ok: false,
+        error: new EngineError("download_failed", "The model download was incomplete. Try again."),
+      };
+    }
+    renameSync(partial, target);
+    return { ok: true, model: spec.id, path: target };
+  }
+
+  /** Delete an installed model file. Needs `confirmed: true`. */
+  async removeModel(
+    id: string,
+    options: { confirmed: boolean },
+  ): Promise<{ ok: true; model: string } | { ok: false; error: EngineError }> {
+    const spec = findModelSpec(id);
+    if (!spec) {
+      return { ok: false, error: new EngineError("unknown_model", `Unknown engine model: ${id}`) };
+    }
+    if (options.confirmed !== true) {
+      return {
+        ok: false,
+        error: new EngineError("consent_required", `Removing ${spec.id} needs your approval.`),
+      };
+    }
+    const installed = this.findInstalled(spec.id);
+    if (!installed) {
+      return { ok: false, error: new EngineError("not_installed", `${spec.id} is not installed.`) };
+    }
+    rmSync(installed.path, { force: true });
+    return { ok: true, model: spec.id };
+  }
+
+  private async download(
+    url: string,
+    target: string,
+    options: { onProgress?: (progress: EngineProgress) => void; signal?: AbortSignal },
+  ): Promise<{ ok: true; contentLength?: number } | { ok: false; error: EngineError }> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        redirect: "follow",
+        ...(options.signal ? { signal: options.signal } : {}),
+      });
+    } catch {
+      if (options.signal?.aborted) {
+        return { ok: false, error: new EngineError("cancelled", "The download was cancelled.") };
+      }
+      return {
+        ok: false,
+        error: new EngineError("download_failed", "Could not reach the download server."),
+      };
+    }
+    if (!response.ok || !response.body) {
+      return {
+        ok: false,
+        error: new EngineError(
+          "download_failed",
+          `The download server returned status ${response.status}.`,
+        ),
+      };
+    }
+    const header = response.headers.get("content-length");
+    const total = header ? Number(header) : undefined;
+    const totalBytes = total !== undefined && Number.isFinite(total) ? total : undefined;
+    let completed = 0;
+    const fd = openSync(target, "w");
+    const reader = response.body.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (options.signal?.aborted) {
+          await reader.cancel();
+          return { ok: false, error: new EngineError("cancelled", "The download was cancelled.") };
+        }
+        if (value && value.length > 0) {
+          writeSync(fd, value);
+          completed += value.length;
+          options.onProgress?.({
+            status: "downloading",
+            completedBytes: completed,
+            ...(totalBytes !== undefined ? { totalBytes } : {}),
+          });
+        }
+      }
+    } catch {
+      return {
+        ok: false,
+        error: new EngineError("download_failed", "The download was interrupted."),
+      };
+    } finally {
+      closeSync(fd);
+    }
+    return { ok: true, ...(totalBytes !== undefined ? { contentLength: totalBytes } : {}) };
+  }
+}
+
+export { DEFAULT_ENGINE_MODEL };

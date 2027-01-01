@@ -13,6 +13,15 @@ import {
   truncateDiff,
 } from "@kia/coding";
 import {
+  DEFAULT_ENGINE_MODEL,
+  ENGINE_MODELS,
+  EngineManager,
+  type EngineProgress,
+  findModelSpec,
+  modelInfoFor,
+  NativeProvider,
+} from "@kia/engine";
+import {
   discoverMcpTools,
   type HookDefinition,
   loadExtensions,
@@ -20,6 +29,21 @@ import {
   setPluginEnabled,
   skillsPrompt,
 } from "@kia/extensions";
+import {
+  buildKnowledgeContext,
+  DEFAULT_LEARN_EMBEDDING_MODEL,
+  exportTrainingData,
+  getLearnEmbeddingModel,
+  getLearnIntervalMinutes,
+  indexKnowledge,
+  isLearnAutoEnabled,
+  type KnowledgeHit,
+  LearningScheduler,
+  learningCycle,
+  parseGithubTarget,
+  searchKnowledge,
+  setLearnAuto,
+} from "@kia/learning";
 import {
   FakeMediaBackend,
   type MediaBackend,
@@ -40,7 +64,13 @@ import {
   setEmbeddingModel,
   setExtractionMode,
 } from "@kia/memory";
-import { formatBytes, ModelManager, type PullProgress, type ResourceProfile } from "@kia/models";
+import {
+  fitModel,
+  formatBytes,
+  ModelManager,
+  type PullProgress,
+  type ResourceProfile,
+} from "@kia/models";
 import { PermissionEngine, type PermissionMode } from "@kia/permissions";
 import {
   type EmbeddingProvider,
@@ -53,6 +83,8 @@ import {
   backupDatabase,
   backupFilePath,
   KiaDatabase,
+  type KnowledgeSourceKind,
+  KnowledgeStore,
   MediaJobStore,
   MemoryEmbeddingStore,
   MemoryStore,
@@ -74,6 +106,20 @@ function ollamaUrl(): string {
   return process.env.OLLAMA_HOST?.trim() || DEFAULT_OLLAMA_URL;
 }
 
+/** Choose the model backend. The built-in native engine is the default. */
+function createProvider(settings: SettingsStore, home: string): ModelProvider {
+  const selected = process.env.KIA_PROVIDER?.trim() || settings.get("provider")?.trim() || "native";
+  if (selected === "ollama") return new OllamaProvider({ baseUrl: ollamaUrl() });
+  return new NativeProvider({ home });
+}
+
+function embedderOf(provider: ModelProvider): EmbeddingProvider | undefined {
+  const candidate = provider as unknown as Partial<EmbeddingProvider>;
+  return typeof candidate.embed === "function"
+    ? (provider as unknown as EmbeddingProvider)
+    : undefined;
+}
+
 function stdout(text: string): void {
   process.stdout.write(text);
 }
@@ -92,6 +138,7 @@ interface ResolvedOptions {
 function resolveOptions(
   parsed: { model?: string; mode?: PermissionMode; workspace?: string; session?: string },
   settings: SettingsStore,
+  defaultModel: string = DEFAULT_MODEL,
 ): ResolvedOptions {
   const savedMode = settings.get("mode");
   const mode =
@@ -104,7 +151,7 @@ function resolveOptions(
       : undefined) ??
     "ask";
   return {
-    model: parsed.model ?? settings.get("model") ?? process.env.KIA_MODEL ?? DEFAULT_MODEL,
+    model: parsed.model ?? settings.get("model") ?? process.env.KIA_MODEL ?? defaultModel,
     mode,
     workspace: resolve(parsed.workspace ?? process.cwd()),
     ...(parsed.session ? { session: parsed.session } : {}),
@@ -129,10 +176,15 @@ async function main(argv: string[]): Promise<number> {
 
   const database = KiaDatabase.open();
   database.migrate();
+  const settings = new SettingsStore(database);
+  const home = kiaHome();
+  const provider = createProvider(settings, home);
   try {
-    const settings = new SettingsStore(database);
-    const options = resolveOptions(parsed, settings);
-    const provider = new OllamaProvider({ baseUrl: ollamaUrl() });
+    const options = resolveOptions(
+      parsed,
+      settings,
+      provider.id === "native" ? DEFAULT_ENGINE_MODEL : DEFAULT_MODEL,
+    );
     switch (parsed.command) {
       case "models":
         return await runModels(provider, settings, parsed.positionals, {
@@ -140,10 +192,14 @@ async function main(argv: string[]): Promise<number> {
           ...(parsed.profile ? { profile: parsed.profile } : {}),
           ...(parsed.keepAlive ? { keepAlive: parsed.keepAlive } : {}),
         });
+      case "engine":
+        return await runEngineCommand(settings, home, parsed);
+      case "learn":
+        return await runLearnCommand(database, options, parsed, provider);
       case "sessions":
         return runSessions(database);
       case "memory":
-        return await runMemoryCommand(database, parsed, provider);
+        return await runMemoryCommand(database, parsed, embedderOf(provider));
       case "skills":
         return await runSkillsCommand(database, options, parsed);
       case "plugins":
@@ -153,7 +209,7 @@ async function main(argv: string[]): Promise<number> {
       case "backup":
         return runBackup(database, settings);
       case "doctor":
-        return await runDoctor(database, provider, options.workspace);
+        return await runDoctor(database, provider, options.workspace, home);
       case "tests":
         return await runTestsCommand(options, parsed);
       case "git":
@@ -173,6 +229,7 @@ async function main(argv: string[]): Promise<number> {
         return 0;
     }
   } finally {
+    if (provider instanceof NativeProvider) await provider.close();
     database.close();
   }
 }
@@ -193,6 +250,9 @@ async function runModels(
   positionals: string[],
   options: { yes?: boolean; profile?: ResourceProfile; keepAlive?: string },
 ): Promise<number> {
+  if (provider instanceof NativeProvider) {
+    return await runNativeModels(provider.manager, settings, positionals, options);
+  }
   const sub = positionals[0] ?? "list";
   const manager = new ModelManager({
     provider,
@@ -389,6 +449,488 @@ async function changeModels(
   return 0;
 }
 
+async function confirmAction(prompt: string, yes: boolean | undefined): Promise<boolean> {
+  if (yes === true) return true;
+  if (!process.stdin.isTTY) return false;
+  const reader = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (await reader.question(`${prompt} [y/N] `)).trim().toLowerCase();
+    return answer === "y" || answer === "yes";
+  } finally {
+    reader.close();
+  }
+}
+
+function progressPrinter(): (progress: EngineProgress) => void {
+  let lastShown = 0;
+  return (progress) => {
+    const now = Date.now();
+    if (progress.completedBytes === undefined || now - lastShown < 500) return;
+    lastShown = now;
+    const percent = progress.totalBytes
+      ? ` ${Math.floor((progress.completedBytes / progress.totalBytes) * 100)}%`
+      : "";
+    line(
+      `[${progress.status}] ${formatBytes(progress.completedBytes)} / ${formatBytes(progress.totalBytes ?? 0)}${percent}`,
+    );
+  };
+}
+
+async function listEngineModels(
+  manager: EngineManager,
+  profile?: ResourceProfile,
+): Promise<number> {
+  const status = await manager.status();
+  line(
+    `Engine: ${status.runtimeInstalled ? status.runtimeVersion : "not installed (run: kia engine install --yes)"}`,
+  );
+  line(`Models folder: ${status.paths.modelsDir}`);
+  if (status.models.length === 0) {
+    line("No engine models installed.");
+  } else {
+    line("MODEL                       SIZE      TOOLS  CONTEXT  FIT    NOTE");
+    for (const item of status.models) {
+      const model = modelInfoFor(item.spec);
+      const fit = fitModel(model, status.totalMemoryBytes ?? 0, profile ?? "balanced");
+      line(
+        `${model.id.padEnd(27)} ${formatBytes(item.sizeBytes).padEnd(9)} ${(model.supportsTools ? "yes" : "no").padEnd(6)} ${String(model.contextWindow ?? "-").padEnd(8)} ${fit.status.padEnd(6)} ${fit.reasons[0] ?? ""}`,
+      );
+    }
+  }
+  const installedIds = new Set(status.models.map((item) => item.spec.id));
+  const available = ENGINE_MODELS.filter((spec) => !installedIds.has(spec.id));
+  if (available.length > 0) {
+    line("");
+    line("Available to download (kia models pull <id>):");
+    for (const spec of available) {
+      line(
+        `  ${spec.id.padEnd(27)} ${formatBytes(spec.sizeBytes).padEnd(9)} ${spec.parameterSize}${spec.supportsEmbedding ? " (embeddings)" : ""}`,
+      );
+    }
+  }
+  return 0;
+}
+
+async function runNativeModels(
+  manager: EngineManager,
+  settings: SettingsStore,
+  positionals: string[],
+  options: { yes?: boolean; profile?: ResourceProfile; keepAlive?: string },
+): Promise<number> {
+  const sub = positionals[0] ?? "list";
+  if (sub === "list") return await listEngineModels(manager, options.profile);
+  if (sub === "loaded") {
+    line("The built-in engine loads a model on demand and stops it when Kia exits.");
+    return 0;
+  }
+  if (sub === "load" || sub === "unload") {
+    line("The built-in engine has no separate load step. A model loads on the first message.");
+    return 0;
+  }
+  if (sub !== "pull" && sub !== "remove") {
+    line("Usage: kia models [list|pull <model>|remove <model>] (built-in engine)");
+    return 2;
+  }
+  const name = positionals[1];
+  if (!name) {
+    line(`Usage: kia models ${sub} <model>`);
+    return 2;
+  }
+  if (!findModelSpec(name)) {
+    line(`Unknown engine model: ${name}. Run \`kia models\` to see available models.`);
+    return 2;
+  }
+  const verb = sub === "pull" ? "Download" : "Remove";
+  const confirmed = await confirmAction(`${verb} model "${name}"?`, options.yes);
+  if (!confirmed) {
+    line(`${verb} ${name}? Run with --yes to confirm without a prompt.`);
+    return 2;
+  }
+  if (sub === "remove") {
+    const result = await manager.removeModel(name, { confirmed: true });
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    line(`Removed: ${result.model}`);
+    return 0;
+  }
+  if (options.profile) settings.set("profile", options.profile);
+  const result = await manager.pullModel(name, {
+    confirmed: true,
+    ...(options.profile ? { profile: options.profile } : {}),
+    onProgress: progressPrinter(),
+  });
+  if (!result.ok) {
+    line(`Error: ${result.error.message}`);
+    line(result.error.recovery);
+    return 1;
+  }
+  const spec = findModelSpec(name);
+  const saved = settings.get("model");
+  if (spec && !spec.supportsEmbedding && (!saved || !findModelSpec(saved))) {
+    settings.set("model", spec.id);
+  }
+  line(`Installed: ${result.model}`);
+  return 0;
+}
+
+async function runEngineCommand(
+  settings: SettingsStore,
+  home: string,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const manager = new EngineManager({ home });
+  const sub = parsed.positionals[0] ?? "status";
+  if (sub === "status") {
+    const status = await manager.status();
+    line(`Engine: ${status.runtimeInstalled ? status.runtimeVersion : "not installed"}`);
+    line(`Runtime: ${status.paths.runtimeDir}`);
+    line(`Binary: ${status.paths.binaryPath}${status.runtimeInstalled ? "" : " (missing)"}`);
+    line(`Models folder: ${status.paths.modelsDir} (${status.models.length} installed)`);
+    if (status.availableDiskBytes !== undefined) {
+      line(`Disk free: ${formatBytes(status.availableDiskBytes)}`);
+    }
+    if (!status.runtimeInstalled) line("Install it with: kia engine install --yes");
+    return status.runtimeInstalled ? 0 : 1;
+  }
+  if (sub === "install") {
+    const confirmed = await confirmAction(
+      "Download the built-in llama.cpp runtime from GitHub (about 18 MB)?",
+      parsed.yes,
+    );
+    if (!confirmed) {
+      line("Install the runtime? Run with --yes to confirm without a prompt.");
+      return 2;
+    }
+    const result = await manager.installRuntime({
+      confirmed: true,
+      onProgress: progressPrinter(),
+    });
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    line(`Installed engine runtime: ${result.version}`);
+    line(`Binary: ${result.binaryPath}`);
+    return 0;
+  }
+  if (sub === "pull" || sub === "remove" || sub === "list") {
+    return await runNativeModels(manager, settings, [sub, ...parsed.positionals.slice(1)], {
+      ...(parsed.yes ? { yes: true } : {}),
+      ...(parsed.profile ? { profile: parsed.profile } : {}),
+    });
+  }
+  line("Usage: kia engine [status|install|list|pull <model>|remove <model>]");
+  return 2;
+}
+
+function printKnowledgeHit(hit: KnowledgeHit): void {
+  const label = hit.source
+    ? `${hit.source.kind}:${hit.source.target}${hit.chunk.path ? `#${hit.chunk.path}` : ""}`
+    : "knowledge";
+  const preview = hit.chunk.content.replace(/\s+/g, " ").slice(0, 240);
+  line(`${hit.chunk.id}  [${label}]  ${preview}  (${hit.method} ${hit.score.toFixed(3)})`);
+}
+
+function knowledgeContext(
+  database: KiaDatabase,
+  provider: ModelProvider,
+  settings: SettingsStore,
+): (task: string) => Promise<string> {
+  const embedder = embedderOf(provider);
+  const model = getLearnEmbeddingModel(settings);
+  return async (task: string) => {
+    const ready =
+      provider instanceof NativeProvider
+        ? provider.manager.findInstalled(model) !== undefined
+        : embedder !== undefined;
+    return await buildKnowledgeContext(database, task, {
+      ...(embedder && ready ? { embedder } : {}),
+      model,
+    });
+  };
+}
+
+async function runLearnCommand(
+  database: KiaDatabase,
+  options: ResolvedOptions,
+  parsed: ReturnType<typeof parseArgs>,
+  provider: ModelProvider,
+): Promise<number> {
+  const settings = new SettingsStore(database);
+  const store = new KnowledgeStore(database);
+  const embedder = embedderOf(provider);
+  const embedModel = getLearnEmbeddingModel(settings);
+  const embeddingReady = (): boolean =>
+    embedder !== undefined &&
+    (provider instanceof NativeProvider
+      ? provider.manager.findInstalled(embedModel) !== undefined
+      : true);
+  const githubToken = process.env.GITHUB_TOKEN?.trim() || undefined;
+  const sub = parsed.positionals[0] ?? "status";
+
+  if (sub === "add") {
+    const kind = parsed.positionals[1];
+    const target = parsed.positionals.slice(2).join(" ").trim();
+    if (
+      (kind !== "project" && kind !== "github" && kind !== "web" && kind !== "note") ||
+      target.length === 0
+    ) {
+      line("Usage: kia learn add <project|github|web|note> <target>");
+      return 2;
+    }
+    if (kind === "github") {
+      try {
+        parseGithubTarget(target);
+      } catch (cause) {
+        line(`Error: ${cause instanceof Error ? cause.message : String(cause)}`);
+        return 2;
+      }
+    }
+    if (kind === "web" && !/^https?:\/\//i.test(target)) {
+      line("Error: a web source must start with http:// or https://");
+      return 2;
+    }
+    const added = store.addSource({ kind: kind as KnowledgeSourceKind, target });
+    if (added.duplicate) {
+      line(`Already saved: ${added.source.id} [${added.source.kind}] ${added.source.target}`);
+    } else {
+      line(`Added source ${added.source.id} [${added.source.kind}] ${added.source.target}`);
+      line("Sync it with: kia learn sync");
+    }
+    return 0;
+  }
+
+  if (sub === "list" || sub === "sources") {
+    const sources = store.listSources();
+    if (sources.length === 0) {
+      line("No learning sources. Add one with: kia learn add project <path>");
+      return 0;
+    }
+    for (const source of sources) {
+      const chunks = store.listChunks(source.id, 10000).length;
+      const synced = source.lastSyncedAt
+        ? source.lastSyncedAt.slice(0, 19).replace("T", " ")
+        : "never";
+      const error = source.lastError ? `  error: ${source.lastError}` : "";
+      line(
+        `${source.id}  [${source.kind}]  ${source.target}  chunks=${chunks}  last=${synced}${source.enabled ? "" : "  (disabled)"}${error}`,
+      );
+    }
+    return 0;
+  }
+
+  if (sub === "remove") {
+    const id = parsed.positionals[1];
+    if (!id) {
+      line("Usage: kia learn remove <id>");
+      return 2;
+    }
+    if (!store.removeSource(id)) {
+      line(`Source not found: ${id}`);
+      return 1;
+    }
+    line(`Removed learning source ${id} and its chunks.`);
+    return 0;
+  }
+
+  if (sub === "sync") {
+    const id = parsed.positionals[1];
+    if (id && !store.getSource(id)) {
+      line(`Source not found: ${id}`);
+      return 1;
+    }
+    const targets = id
+      ? [store.getSource(id)].filter((item): item is NonNullable<typeof item> => item !== undefined)
+      : store.listSources().filter((source) => source.enabled);
+    if (targets.length === 0) {
+      line("No learning sources. Add one with: kia learn add project <path>");
+      return 0;
+    }
+    const network = targets.filter((source) => source.kind === "web" || source.kind === "github");
+    if (network.length > 0) {
+      const agreed = await confirmAction(
+        `Fetch ${network.length} network source(s) from the internet?`,
+        parsed.yes,
+      );
+      if (!agreed) {
+        line("Fetching network sources needs confirmation. Run with --yes.");
+        return 2;
+      }
+    }
+    const embed = embeddingReady();
+    if (!embed) {
+      line("Note: no embedding model is ready; saving text only (keyword recall works).");
+    }
+    const summary = await learningCycle(database, {
+      ...(id ? { sourceIds: [id] } : {}),
+      ...(embed && embedder ? { embedder, embeddingModel: embedModel } : {}),
+      ...(githubToken ? { githubToken } : {}),
+      onSource: (result) => {
+        if (result.ok) {
+          line(
+            `[ok] ${result.title}: +${result.added} new, ${result.kept} unchanged, -${result.removed} removed, ${result.embedded} embedded${result.error ? ` (${result.error})` : ""}`,
+          );
+        } else {
+          line(`[failed] ${result.title}: ${result.error ?? "failed"}`);
+        }
+      },
+    });
+    line(
+      `Synced ${summary.synced}/${summary.sources} source(s): ${summary.added} new chunk(s), ${summary.embedded} embedded.`,
+    );
+    return summary.failed > 0 ? 1 : 0;
+  }
+
+  if (sub === "search") {
+    const query = parsed.positionals.slice(1).join(" ").trim();
+    if (query.length === 0) {
+      line("Usage: kia learn search <text> [--semantic]");
+      return 2;
+    }
+    let hits: KnowledgeHit[];
+    if (parsed.semantic) {
+      if (!embeddingReady() || !embedder) {
+        line(
+          `Semantic search needs ${embedModel}. Install it with: kia models pull ${DEFAULT_LEARN_EMBEDDING_MODEL}`,
+        );
+        return 1;
+      }
+      hits = await searchKnowledge(database, query, {
+        embedder,
+        model: embedModel,
+        limit: 8,
+      });
+    } else {
+      hits = store.keywordSearch(query, { limit: 8 }).map((chunk) => ({
+        chunk,
+        source: store.sourceFor(chunk),
+        score: 0.25,
+        method: "keyword" as const,
+      }));
+    }
+    if (hits.length === 0) {
+      line("No matching knowledge.");
+      return 0;
+    }
+    for (const hit of hits) printKnowledgeHit(hit);
+    return 0;
+  }
+
+  if (sub === "index") {
+    if (!embeddingReady() || !embedder) {
+      line(
+        `Embedding model ${embedModel} is not ready. Install it with: kia models pull ${DEFAULT_LEARN_EMBEDDING_MODEL}`,
+      );
+      return 1;
+    }
+    const result = await indexKnowledge(database, embedder, { model: embedModel });
+    if (!result.ok) {
+      line(`Error: ${result.error ?? "embedding failed"}`);
+      return 1;
+    }
+    line(
+      `Embedded ${result.embedded} knowledge chunk(s) with ${embedModel} (${result.skipped} already up to date).`,
+    );
+    return 0;
+  }
+
+  if (sub === "export") {
+    const target = parsed.positionals[1];
+    if (!target) {
+      line("Usage: kia learn export <file.jsonl>");
+      return 2;
+    }
+    const file = resolve(options.workspace, target);
+    const result = await exportTrainingData(database, file);
+    line(
+      `Exported ${result.chunks} knowledge chunk(s) and ${result.conversations} conversation pair(s).`,
+    );
+    line(`File: ${result.path}`);
+    line("This is a data file for optional fine-tuning; it does not change model weights.");
+    return 0;
+  }
+
+  if (sub === "auto") {
+    const action = parsed.positionals[1];
+    if (action === "on" || action === "off") {
+      setLearnAuto(settings, action === "on");
+      line(
+        `Automatic learning is ${action}. Interval: ${getLearnIntervalMinutes(settings)} minute(s).`,
+      );
+      if (action === "on") {
+        line("Run `kia learn daemon` to keep the loop active in the background.");
+      }
+      return 0;
+    }
+    if (action === "status" || action === "") {
+      line(`Automatic learning: ${isLearnAutoEnabled(settings) ? "on" : "off"}`);
+      line(`Interval: ${getLearnIntervalMinutes(settings)} minute(s)`);
+      return 0;
+    }
+    line("Usage: kia learn auto [on|off|status]");
+    return 2;
+  }
+
+  if (sub === "daemon") {
+    const seconds = parsed.interval ?? getLearnIntervalMinutes(settings) * 60;
+    const scheduler = new LearningScheduler({
+      intervalMs: seconds * 1000,
+      run: async () => {
+        const embed = embeddingReady();
+        const summary = await learningCycle(database, {
+          ...(embed && embedder ? { embedder, embeddingModel: embedModel } : {}),
+          ...(githubToken ? { githubToken } : {}),
+        });
+        line(
+          `[learn] ${new Date().toISOString().slice(0, 19).replace("T", " ")} synced ${summary.synced}/${summary.sources} source(s), +${summary.added} chunk(s), ${summary.embedded} embedded, ${summary.failed} failed`,
+        );
+      },
+      onError: (cause) => {
+        line(`[learn] error: ${cause instanceof Error ? cause.message : String(cause)}`);
+      },
+    });
+    line(`Learning daemon started (every ${seconds}s). Press Ctrl+C to stop.`);
+    await scheduler.tick();
+    scheduler.start();
+    await new Promise<void>((resolveStop) => {
+      process.once("SIGINT", resolveStop);
+      process.once("SIGTERM", resolveStop);
+    });
+    scheduler.stop();
+    line("Learning daemon stopped.");
+    return 0;
+  }
+
+  if (sub === "status") {
+    const sources = store.listSources();
+    line(`Automatic learning: ${isLearnAutoEnabled(settings) ? "on" : "off"}`);
+    line(`Interval: ${getLearnIntervalMinutes(settings)} minute(s)`);
+    line(`Embedding model: ${embedModel}${embeddingReady() ? " (ready)" : " (not installed)"}`);
+    line(`Sources: ${sources.length}`);
+    line(`Knowledge chunks: ${store.countChunks()} (${store.countEmbeddings()} embedded)`);
+    const runs = store.listRuns(5);
+    if (runs.length > 0) {
+      line("Recent runs:");
+      for (const run of runs) {
+        const when = run.startedAt.slice(0, 19).replace("T", " ");
+        line(
+          `  ${when}  sources=${run.sources}  +${run.chunksAdded}  -${run.chunksRemoved}  embedded=${run.embedded}${run.error ? `  error=${run.error}` : ""}`,
+        );
+      }
+    }
+    return 0;
+  }
+
+  line(
+    "Usage: kia learn [add <kind> <target>|list|remove <id>|sync [id] [--yes]|search <text> [--semantic]|index|export <file>|auto [on|off|status]|daemon [--interval s]|status]",
+  );
+  return 2;
+}
+
 function runSessions(database: KiaDatabase): number {
   const sessions = new SessionStore(database).list({ includeArchived: false, limit: 30 });
   if (sessions.length === 0) {
@@ -420,11 +962,16 @@ function printEmbedError(error: ProviderError, model: string): void {
 async function runMemoryIndex(
   database: KiaDatabase,
   parsed: ReturnType<typeof parseArgs>,
-  embedder: EmbeddingProvider,
+  embedder: EmbeddingProvider | undefined,
 ): Promise<number> {
   const settings = new SettingsStore(database);
   const model = parsed.embedModel ?? getEmbeddingModel(settings);
   if (parsed.embedModel) setEmbeddingModel(settings, parsed.embedModel);
+  if (!embedder) {
+    line("Error: this model backend has no embedding support.");
+    line("Use the built-in engine (default) with the embedding model installed.");
+    return 1;
+  }
   const result = await indexMemories(
     embedder,
     new MemoryEmbeddingStore(database),
@@ -444,12 +991,17 @@ async function runMemoryIndex(
 async function runSemanticMemorySearch(
   database: KiaDatabase,
   parsed: ReturnType<typeof parseArgs>,
-  embedder: EmbeddingProvider,
+  embedder: EmbeddingProvider | undefined,
   query: string,
 ): Promise<number> {
   const settings = new SettingsStore(database);
   const model = parsed.embedModel ?? getEmbeddingModel(settings);
   if (parsed.embedModel) setEmbeddingModel(settings, parsed.embedModel);
+  if (!embedder) {
+    line("Error: this model backend has no embedding support.");
+    line("Use the built-in engine (default) with the embedding model installed.");
+    return 1;
+  }
   const store = new MemoryStore(database);
   const embeddings = new MemoryEmbeddingStore(database);
   const filter = parsed.category ? { category: parsed.category } : {};
@@ -482,7 +1034,7 @@ async function runSemanticMemorySearch(
 async function runMemoryCommand(
   database: KiaDatabase,
   parsed: ReturnType<typeof parseArgs>,
-  embedder: EmbeddingProvider,
+  embedder: EmbeddingProvider | undefined,
 ): Promise<number> {
   const store = new MemoryStore(database);
   const settings = new SettingsStore(database);
@@ -714,6 +1266,7 @@ async function runDoctor(
   database: KiaDatabase,
   provider: ModelProvider,
   workspace: string,
+  home: string,
 ): Promise<number> {
   let healthy = true;
   const report = (ok: boolean, label: string, detail: string): void => {
@@ -737,6 +1290,25 @@ async function runDoctor(
     "Workspace",
     `${workspace} (${workspaceOk ? "read and write" : "not accessible"})`,
   );
+  if (provider instanceof NativeProvider) {
+    const engine = new EngineManager({ home });
+    const status = await engine.status();
+    report(
+      status.runtimeInstalled,
+      "Model engine",
+      status.runtimeInstalled
+        ? `${status.runtimeVersion} at ${status.paths.binaryPath}`
+        : "not installed (run: kia engine install --yes)",
+    );
+    report(
+      status.models.length > 0,
+      "Models",
+      status.models.length > 0
+        ? `${status.models.length} installed in ${status.paths.modelsDir}`
+        : "none (run: kia models pull qwen2.5-3b-instruct)",
+    );
+    return healthy ? 0 : 1;
+  }
   const health = await provider.health();
   if (health.ok) {
     const models = await provider.listModels();
@@ -1269,6 +1841,7 @@ async function runChat(
       model: options.model,
       ...(options.session ? { sessionId: options.session } : {}),
       ...(ext.systemPrompt ? { systemPrompt: ext.systemPrompt } : {}),
+      contextProvider: knowledgeContext(database, provider, settings),
       permissionGate: gateWithHooks(
         makeGate(reader, options.workspace),
         ext.hooks,
@@ -1302,6 +1875,7 @@ async function runChat(
           mode: runner.currentMode,
           model: runner.currentModel,
           ...(ext.systemPrompt ? { systemPrompt: ext.systemPrompt } : {}),
+          contextProvider: knowledgeContext(database, provider, settings),
           permissionGate: gateWithHooks(
             makeGate(reader, options.workspace),
             ext.hooks,
@@ -1362,6 +1936,7 @@ async function runAsk(
     terminal: process.stdin.isTTY,
   });
   try {
+    const settings = new SettingsStore(database);
     const ext = await extensionContext(database, options.workspace);
     const runner = new ChatRunner({
       provider,
@@ -1371,6 +1946,7 @@ async function runAsk(
       model: options.model,
       ...(options.session ? { sessionId: options.session } : {}),
       ...(ext.systemPrompt ? { systemPrompt: ext.systemPrompt } : {}),
+      contextProvider: knowledgeContext(database, provider, settings),
       permissionGate: gateWithHooks(
         makeGate(reader, options.workspace),
         ext.hooks,

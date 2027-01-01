@@ -3,15 +3,15 @@
 Date: 2027-01-01. Environment: macOS (Apple Silicon), Bun 1.5.0. Earlier
 Phases 2–6 were verified on Linux (cloud VM), Bun 1.3.14.
 
-## Commands and results (Phase 5 desktop UI)
+## Commands and results (native engine and continuous learning)
 
-| Check                      | Command                     | Result                                                                                                                                          |
-| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck                  | `bun run typecheck`         | Passed                                                                                                                                          |
-| Lint and format            | `bun run lint`              | Passed                                                                                                                                          |
-| Unit and integration tests | `bun test`                  | 218 passed, 0 failed, 14 files                                                                                                                  |
-| Build                      | `bun run build`             | Passed: 13 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, extensions, media, cli, desktop UI) |
-| Desktop UI in browser      | Vite dev + API on 127.0.0.1 | Chat, Brand, Settings screens render; no console errors; `/api/status` and `/api/chat` return real data and provider errors                     |
+| Check                      | Command                     | Result                                                                                                                                                            |
+| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck                  | `bun run typecheck`         | Passed                                                                                                                                                            |
+| Lint and format            | `bun run lint`              | Passed                                                                                                                                                            |
+| Unit and integration tests | `bun test`                  | 233 passed, 0 failed, 16 files                                                                                                                                    |
+| Build                      | `bun run build`             | Passed: 15 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, extensions, media, engine, learning, cli, desktop UI) |
+| Desktop UI in browser      | Vite dev + API on 127.0.0.1 | Chat, Brand, Settings screens render; no console errors; `/api/status` and `/api/chat` return real data and provider errors                                       |
 
 Test files:
 
@@ -31,6 +31,8 @@ Test files:
 | `packages/extensions/test/extensions.test.ts`   | 13    |
 | `packages/media/test/media.test.ts`             | 9     |
 | `apps/cli/test/runner.test.ts`                  | 15    |
+| `packages/engine/test/engine.test.ts`           | 5     |
+| `packages/learning/test/learning.test.ts`       | 10    |
 
 ## Manual CLI checks (temp `KIA_HOME`)
 
@@ -75,14 +77,28 @@ Test files:
 | `kia media cancel <id>` / `cancel nope`                             | Cancelled (exit 0) / not found (exit 1)                             |
 | `kia media run --backend magic`, `kia media foo`, `kia media image` | Usage text, exit 2                                                  |
 
+## Native engine and learning manual checks (temp `KIA_HOME`, real local models)
+
+| Command / check                                                       | Result                                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Engine runtime + models                                               | llama.cpp `b13885` binary; Qwen2.5 0.5B Instruct and Nomic Embed v1.5 GGUF installed in temp `KIA_HOME` |
+| `kia engine status`, `kia models`, `kia doctor`                       | Runtime and 2 models reported; schema 4; all ok                                                         |
+| `llama-server` started by Kia                                         | Chat returned "سلام، به خوب!"; embeddings returned two 768-dim vectors                                   |
+| `kia learn add project` + `sync`                                      | `+2 new, 2 embedded`; second sync `+0 new, 2 unchanged`                                                 |
+| `kia learn search "KiaDot code name"`                                 | Found the README chunk (keyword)                                                                        |
+| `kia learn search "what is the project called" --semantic`            | Found the same chunk (semantic score 0.586)                                                             |
+| `kia learn index`, `learn status`, `learn export`                     | 0 pending embeddings; runs listed; JSONL had 2 chunks and 1 conversation pair                           |
+| `kia learn daemon --interval 10`                                      | Ran a cycle and logged the summary                                                                      |
+| `kia ask "…code name of this project?" --model qwen2.5-0.5b-instruct` | Answered "The code name of this project is KiaDot." from learned knowledge, no Ollama                   |
+
 ## Not tested (blocked or out of scope)
 
-| Area                                          | Status     | Reason                                         |
-| --------------------------------------------- | ---------- | ---------------------------------------------- |
-| Real Ollama inference (`kia chat`, `kia ask`) | Not tested | Ollama is not installed in this environment    |
-| macOS behavior (paths, shell)                 | Not tested | Linux VM only                                  |
-| Tauri desktop build                           | Blocked    | Rust not installed and no desktop app exists   |
-| Brand Book visual match                       | Blocked    | Brand Book and logo assets were not delivered  |
-| GitHub Actions CI                             | Not tested | Pushed from a worktree; no run result read yet |
-| Semantic ranking with a real embedding model  | Not tested | Ollama is not installed in this environment    |
-| Real model download or removal                | Not tested | Needs an Ollama server (not installed here)    |
+| Area                                          | Status                                                                    | Reason                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Real Ollama inference (`kia chat`, `kia ask`) | Not tested                                                                | Ollama is not installed; native engine tested instead |
+| Tauri desktop build                           | Blocked                                                                   | Rust not installed                                    |
+| Desktop UI with a real model                  | Not tested                                                                | API tested; browser chat not re-run with 0.5B         |
+| Brand Book visual match                       | Blocked                                                                   | Brand Book delivered at 256 × 1600                    |
+| GitHub Actions CI on GitHub                   | Not tested                                                                | Pushed from a worktree; no run result read yet        |
+| Automatic weight fine-tuning                  | Not built                                                                 | Learning grows knowledge and exports JSONL            |
+| Engine runtime/model download via CLI         | Unit-tested manager; real runtime and models were pre-fetched for the run |

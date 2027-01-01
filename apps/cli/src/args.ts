@@ -11,6 +11,8 @@ export const CLI_COMMANDS = [
   "skills",
   "plugins",
   "media",
+  "engine",
+  "learn",
   "backup",
   "restore",
   "tests",
@@ -45,6 +47,8 @@ export interface ParsedArgs {
   backend?: string;
   /** Test timeout in milliseconds. */
   timeoutMs?: number;
+  /** Learning daemon interval in seconds (`kia learn daemon --interval 300`). */
+  interval?: number;
   profile?: ResourceProfile;
   /** Memory category for `kia memory add|list|search`. */
   category?: MemoryCategory;
@@ -109,6 +113,14 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
           return { ...parsed, error: "--timeout must be milliseconds between 1000 and 600000." };
         }
         parsed.timeoutMs = Math.floor(number);
+        break;
+      }
+      case "interval": {
+        const number = Number(value);
+        if (!value || !Number.isFinite(number) || number < 10 || number > 86_400) {
+          return { ...parsed, error: "--interval must be seconds between 10 and 86400." };
+        }
+        parsed.interval = Math.floor(number);
         break;
       }
       case "model":
@@ -221,6 +233,25 @@ Usage:
   kia media video <prompt>      Queue a video generation job (add --run)
   kia media run                 Process queued media jobs (--backend fake|none)
   kia media cancel <id>         Cancel a queued media job
+  kia engine [status|list]      Show the built-in model engine and models
+  kia engine install [--yes]    Download the bundled llama.cpp runtime (macOS arm64)
+  kia engine pull <model> [--yes]
+                                Download a GGUF model from the catalog
+  kia engine remove <model> [--yes]
+                                Delete an installed model file
+  kia learn add <kind> <target> Add a learning source: project <path> | github <owner/repo> |
+                                web <url> | note <text>
+  kia learn [list]              List learning sources and their state
+  kia learn remove <id>         Remove a learning source and its chunks
+  kia learn sync [id] [--yes]   Ingest sources into the local knowledge base (and embed them)
+  kia learn search <text> [--semantic]
+                                Search the local knowledge base
+  kia learn index               Build embeddings for saved knowledge chunks
+  kia learn export <file>       Write knowledge and chats as JSONL for optional fine-tuning
+  kia learn auto [on|off|status] Turn the automatic learning loop on or off
+  kia learn daemon [--interval s]
+                                Run the learning loop on a timer until stopped
+  kia learn status              Show knowledge counts and recent learning runs
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
   kia tests [name] [options]    List project test commands; --run executes one
@@ -231,7 +262,8 @@ Usage:
   kia version                   Show the version
 
 Options:
-  --model <name>       Model to use (default: setting "model", else llama3.2:3b)
+  --model <name>       Model to use (default: setting "model", else qwen2.5-3b-instruct
+                       for the built-in engine, llama3.2:3b for Ollama)
   --mode <mode>        suggest | ask | auto-edit | full-auto (default: ask)
   --workspace <path>   Workspace folder (default: current folder)
   --session <id>       Continue an existing session
@@ -245,7 +277,8 @@ Options:
   --semantic           Search memories by meaning with a local embedding model
   --embed-model <name> Embedding model for semantic memory search
                        (default: setting "memory.embeddingModel", else nomic-embed-text)
-  --keep-alive <value> How long a loaded model stays in memory (default 5m)
+  --keep-alive <value> How long a loaded model stays in memory (default 5m; Ollama only)
+  --interval <seconds> Learning daemon cycle in seconds (default: setting, else 3600)
   --backend <name>     Media backend: none | fake (default: setting "media.backend", else none)
 
 Chat commands:
@@ -256,7 +289,9 @@ Chat commands:
   /help                Show chat commands
 
 Environment:
-  KIA_HOME     Override the Kia data folder (default ~/.kia)
-  OLLAMA_HOST  Ollama server URL (default http://127.0.0.1:11434)
-  KIA_MODEL    Default model name
+  KIA_HOME      Override the Kia data folder (default ~/.kia)
+  KIA_PROVIDER  Model backend: native (default, built-in engine) | ollama
+  KIA_MODEL     Default model name
+  GITHUB_TOKEN  Optional GitHub token for higher rate limits when learning repos
+  OLLAMA_HOST   Ollama server URL when KIA_PROVIDER=ollama (default http://127.0.0.1:11434)
 `;

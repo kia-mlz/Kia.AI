@@ -16,7 +16,11 @@ backends, SQLite media queue, `kia media`).
 Phase 5 started from the KiaDot brand book image: `apps/desktop` has the
 KiaDot tokens, a React + Vite UI (chat, brand, settings), and a local Bun API
 server. The Tauri shell, token streaming, and approval dialog remain.
-Next: rest of Phase 5, or Phase 10 (evolution).
+The built-in native engine is now implemented (`@kia/engine`: llama.cpp runtime
+plus GGUF models, default provider, no Ollama needed), and the continuous
+learning loop is implemented (`@kia/learning`: project/GitHub/web sources,
+chunks, embeddings, recall into chat, training data export, auto loop).
+Next: weight fine-tuning, rest of Phase 5, and Phase 10 proposals.
 
 ## Completed
 
@@ -53,15 +57,30 @@ Next: rest of Phase 5, or Phase 10 (evolution).
   React 19 + Vite desktop UI in `apps/desktop` (chat, brand kit, settings,
   RTL Persian, light and dark), local Bun API using the same packages as the
   CLI (`docs/phases/PHASE-5.md`).
+- Native engine: `@kia/engine` with bundled llama.cpp runtime manager, GGUF
+  model catalog and consent-gated downloads, and `NativeProvider` (streaming
+  chat with tool calls, embeddings). CLI `kia engine`, `kia models`, `kia doctor`,
+  chat/ask, and the desktop API server use it by default; Ollama is optional
+  (`docs/phases/NATIVE-ENGINE.md`).
+- Continuous learning: `@kia/learning` with project/GitHub/web/note sources,
+  chunking, secret filter, embeddings, keyword and semantic recall, system
+  prompt context, JSONL export, `LearningScheduler`, schema v4 knowledge
+  tables, and CLI `kia learn` (`docs/phases/CONTINUOUS-LEARNING.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 218 passed, 0 failed (14 files)
-- `bun run build`: 13 packages built (includes the Vite desktop UI)
-- Schema: latest version 3 (older databases migrate in place).
+- `bun test`: 233 passed, 0 failed (16 files)
+- `bun run build`: 15 packages built (includes the Vite desktop UI)
+- Schema: latest version 4 (older databases migrate in place).
+- Native engine real run on this Mac: llama.cpp b13885 runtime and Qwen2.5
+  0.5B + Nomic Embed v1.5 models in a temp `KIA_HOME`; streaming chat and
+  768-dim embeddings worked; `kia ask` answered from learned project
+  knowledge with no Ollama.
+- Continuous learning real run: project sync (+2 chunks, 2 embedded), keyword
+  and semantic search, daemon cycle, export JSONL.
 - Desktop UI checked in the local browser: Chat, Brand, and Settings screens
   render with no console errors; API returns real status and provider errors.
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
@@ -82,8 +101,10 @@ Compatibility note: `Not tested` below still applies to real model runs.
 
 ## Known bugs and gaps
 
-- No real Ollama server was available to test `kia chat` and `kia ask` end to
-  end.
+- Real Ollama was not tested; the default native engine is tested end to end
+  with a real local model. The 3B model was not downloaded here (only 0.5B).
+- Model weights are not fine-tuned automatically: learning grows the local
+  knowledge base and exports training data (`kia learn export`).
 - The Brand Book arrived as a 256 × 1600 image. Colors are sampled from it;
   text rules and the exact logo shape are not readable.
 - The Tauri desktop shell needs Rust and is not built yet. The UI runs as a
@@ -94,9 +115,8 @@ Compatibility note: `Not tested` below still applies to real model runs.
 
 1. Phase 5 (desktop): the React UI and KiaDot tokens exist in `apps/desktop`.
    The Tauri shell waits for Rust. The CLI is still the main app for now.
-2. Semantic memory: local embeddings through Ollama are supported with
-   `nomic-embed-text` as the default. A real embedding model run is not tested
-   yet because Ollama is not installed here.
+2. Semantic memory: local embeddings now work through the built-in engine
+   with `nomic-embed-text-v1.5` (the old `nomic-embed-text` name maps to it).
 3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
 4. Remote GitHub mirror to a second repository: not set up. The user has no
    second repository yet; the local mirror below covers this for now.

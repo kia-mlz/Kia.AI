@@ -16,6 +16,8 @@ export interface ProviderErrorInit {
   detail?: string;
   /** True when the same request may succeed after a short wait. */
   retryable?: boolean;
+  /** Recovery hint that replaces the default hint for this error code. */
+  recovery?: string;
   cause?: unknown;
 }
 
@@ -39,13 +41,12 @@ export class ProviderError extends Error {
       (init.code === "provider_unavailable" ||
         init.code === "rate_limited" ||
         init.code === "timeout");
-    this.recovery = RECOVERY[init.code];
+    this.recovery = init.recovery ?? RECOVERY[init.code];
   }
 }
 
 const RECOVERY: Record<ProviderErrorCode, string> = {
-  provider_unavailable:
-    "Start the local model server (for example, run `ollama serve`) and check the base URL in settings.",
+  provider_unavailable: "Start the local model engine (run `kia engine status`) and try again.",
   model_not_found: "Pull the model first, then select it from the model list.",
   invalid_request: "Check the request settings: model name, context length, and message roles.",
   rate_limited: "Wait a moment and try again.",

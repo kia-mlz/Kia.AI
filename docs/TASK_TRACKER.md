@@ -23,10 +23,14 @@ Updated: 2027-01-01
 - [x] Phase 8: `@kia/extensions` — skills, MCP stdio tools, `pre_tool_use` hooks, plugin discovery with enable/disable, CLI `kia skills` and `kia plugins`
 - [x] Phase 9: `@kia/media` — `MediaBackend` (image understand/generate/edit, audio transcription, video), fake and unavailable backends, schema v3 SQLite media queue with audit records, CLI `kia media`
 - [x] Phase 5 (UI part): KiaDot tokens sampled from the brand book, React + Vite desktop UI (chat, brand, settings, light/dark, RTL), local Bun API server, screenshots in `docs/assets`
+- [x] Native local engine: `@kia/engine` — llama.cpp runtime manager, GGUF catalog, consent-gated downloads, `NativeProvider` (chat streaming, tool calls, embeddings), default provider without Ollama, CLI `kia engine`/`kia models`/`kia doctor`
+- [x] Continuous learning: `@kia/learning` — project/GitHub/web/note sources, chunks, secret filter, embeddings, keyword/semantic recall in chat, schema v4 knowledge tables, JSONL export, scheduler, CLI `kia learn`, desktop background loop
+- [x] Tests and docs for engine and learning (`docs/phases/NATIVE-ENGINE.md`, `docs/phases/CONTINUOUS-LEARNING.md`); real local model run on this Mac
 
 ## Next
 
-- [ ] Phase 5 (rest): Tauri shell (needs Rust), token streaming, tool approval dialog, end-to-end run with a real local model
+- [ ] Phase 5 (rest): Tauri shell (needs Rust), token streaming in the UI, tool approval dialog, model download UI
+- [ ] Automatic weight fine-tuning from the exported dataset (needs a local trainer such as MLX)
 - [ ] Phase 10: evolution — trajectories, skill and prompt proposals, checks, rollback, human approval
 
 ## Blocked

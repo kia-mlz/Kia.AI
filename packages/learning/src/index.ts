@@ -1,0 +1,33 @@
+export {
+  buildKnowledgeContext,
+  type CycleOptions,
+  type CycleSummary,
+  DEFAULT_LEARN_EMBEDDING_MODEL,
+  type ExportResult,
+  exportTrainingData,
+  getLearnEmbeddingModel,
+  getLearnIntervalMinutes,
+  type IndexKnowledgeResult,
+  indexKnowledge,
+  isLearnAutoEnabled,
+  type KnowledgeHit,
+  LEARN_AUTO_KEY,
+  LEARN_EMBEDDING_MODEL_KEY,
+  LEARN_INTERVAL_KEY,
+  LearningScheduler,
+  learningCycle,
+  type SearchKnowledgeOptions,
+  type SyncOptions,
+  type SyncSourceResult,
+  searchKnowledge,
+  setLearnAuto,
+  syncSource,
+} from "./learn.ts";
+export {
+  type CollectOptions,
+  collectDocuments,
+  collectProject,
+  type KnowledgeDocument,
+  parseGithubTarget,
+} from "./sources.ts";
+export { chunkText, htmlToText, looksLikeText, normalizeText, type TextChunk } from "./text.ts";

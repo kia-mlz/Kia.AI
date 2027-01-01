@@ -17,6 +17,16 @@ export {
 } from "./embeddings.ts";
 export { type AppEventRecord, AppEventStore } from "./events.ts";
 export {
+  hashText,
+  type KnowledgeChunkInput,
+  type KnowledgeChunkRecord,
+  type KnowledgeEmbeddingRecord,
+  type KnowledgeSourceKind,
+  type KnowledgeSourceRecord,
+  KnowledgeStore,
+  type LearningRunRecord,
+} from "./knowledge.ts";
+export {
   type CreateMediaJobInput,
   type ListMediaJobsOptions,
   MEDIA_JOB_KINDS,

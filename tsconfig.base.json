@@ -30,7 +30,9 @@
       "@kia/coding": ["./packages/coding/src/index.ts"],
       "@kia/memory": ["./packages/memory/src/index.ts"],
       "@kia/extensions": ["./packages/extensions/src/index.ts"],
-      "@kia/media": ["./packages/media/src/index.ts"]
+      "@kia/media": ["./packages/media/src/index.ts"],
+      "@kia/engine": ["./packages/engine/src/index.ts"],
+      "@kia/learning": ["./packages/learning/src/index.ts"]
     }
   }
 }

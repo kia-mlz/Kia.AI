@@ -1,0 +1,19 @@
+{
+  "name": "@kia/learning",
+  "version": "0.1.0",
+  "description": "Continuous learning for Kia.AI: ingest project files, GitHub repositories and web pages into a local knowledge base, embed and recall them, and export training data.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/memory": "workspace:*",
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
+    "@kia/storage": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

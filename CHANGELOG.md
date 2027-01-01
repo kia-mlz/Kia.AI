@@ -9,6 +9,22 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/engine`: built-in local LLM runtime. Curated GGUF model catalog
+  (Qwen2.5 3B/1.5B/0.5B Instruct, Nomic Embed Text v1.5), `EngineManager`
+  (consent-gated llama.cpp runtime and model downloads, fit and disk checks,
+  remove), and `NativeProvider` (spawns `llama-server` on 127.0.0.1, streams
+  chat with tool calls, and embeds). No Ollama dependency.
+- `@kia/learning`: continuous knowledge loop — project folders, GitHub
+  repositories, web pages and notes → chunks → embeddings → recall into chat;
+  settings for automatic interval sync, `LearningScheduler`, JSONL training
+  data export. Schema v4 tables (`knowledge_sources`, `knowledge_chunks`,
+  `knowledge_embeddings`, `learning_runs`) and `KnowledgeStore`.
+- CLI: native engine is the default provider; `kia engine status|install|list|pull|remove`,
+  `kia learn add|list|remove|sync|search|index|export|auto|daemon|status`,
+  `--interval` flag, `KIA_PROVIDER` env; `kia models`, `kia doctor`, chat/ask
+  knowledge recall, and the desktop API server use the native engine.
+- Phase reports `docs/phases/NATIVE-ENGINE.md` and
+  `docs/phases/CONTINUOUS-LEARNING.md`.
 - `apps/desktop` (`@kia/desktop`): KiaDot design tokens sampled from the Brand
   Book image, React 19 + Vite 7 UI (RTL Persian, light and dark) with Chat,
   Brand, and Settings screens, and a local Bun API server on `127.0.0.1:8787`

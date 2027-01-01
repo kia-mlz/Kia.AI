@@ -13,11 +13,11 @@ Status: baseline. Sections are added as phases start.
 ├──────────────────────────────────────────────────────────────┤
 │ tools/  permissions/  memory/  skills/  mcp/  evolution/     │
 ├──────────────────────────────────────────────────────────────┤
-│ providers/                     media/                        │
-│  ModelProvider                 MediaBackend                  │
-│  Ollama · OpenAI-compat        SD.cpp · ComfyUI · Fake       │
+│ providers/  engine/            media/  learning/             │
+│  ModelProvider NativeProvider  MediaBackend knowledge loop    │
+│  Ollama · Fake  llama.cpp      SD.cpp · Fake  ingest/recall   │
 ├──────────────────────────────────────────────────────────────┤
-│ storage/         SQLite: sessions, messages, audit, jobs     │
+│ storage/         SQLite: sessions, audit, jobs, knowledge    │
 ├──────────────────────────────────────────────────────────────┤
 │ shared/          paths · Result · errors · config types      │
 └──────────────────────────────────────────────────────────────┘
@@ -29,8 +29,14 @@ provider, or a specific media backend. `shared` imports no other package.
 ## 2. Implemented interfaces (Phases 2–4)
 
 - `ModelProvider` (`@kia/providers`): `chat()`, `stream()`, `listModels()`,
-  `health()`, `estimateTokens()`. Implemented by `OllamaProvider` and
-  `FakeProvider`. `stream()` yields `text`, `tool_call`, `done`, `error`.
+  `health()`, `estimateTokens()`. Implemented by `NativeProvider`
+  (`@kia/engine`, default: bundled llama.cpp + GGUF models), `OllamaProvider`
+  (optional), and `FakeProvider`. `stream()` yields `text`, `tool_call`,
+  `done`, `error`. `EmbeddingProvider` is implemented by `NativeProvider`,
+  `OllamaProvider`, and `FakeProvider`.
+- Continuous learning (`@kia/learning`): sources, chunks and embeddings live
+  in SQLite schema v4 (`KnowledgeStore`); recalled knowledge is added to the
+  system prompt as labelled reference data; a scheduler runs sync cycles.
 - `ToolInvoker` (`@kia/agent-runtime`): `specs()`, `execute({ call, approved,
   signal })`. `ToolRegistry` (`@kia/tools`) implements it for 11 tools.
 - `PermissionEngine` (`@kia/permissions`): `decide({ tool, action, path,

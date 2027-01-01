@@ -157,6 +157,55 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_media_jobs_created ON media_jobs(created_at);
     `,
   },
+  {
+    version: 4,
+    name: "knowledge_learning",
+    sql: `
+      CREATE TABLE knowledge_sources (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('project', 'github', 'web', 'note')),
+        target TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_synced_at TEXT,
+        last_error TEXT,
+        UNIQUE (kind, target)
+      );
+
+      CREATE TABLE knowledge_chunks (
+        id TEXT PRIMARY KEY,
+        source_id TEXT NOT NULL REFERENCES knowledge_sources(id) ON DELETE CASCADE,
+        path TEXT NOT NULL DEFAULT '',
+        seq INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        content_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (source_id, content_hash)
+      );
+      CREATE INDEX idx_knowledge_chunks_source ON knowledge_chunks(source_id);
+
+      CREATE TABLE knowledge_embeddings (
+        chunk_id TEXT PRIMARY KEY REFERENCES knowledge_chunks(id) ON DELETE CASCADE,
+        model TEXT NOT NULL,
+        dimensions INTEGER NOT NULL,
+        vector BLOB NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE learning_runs (
+        id TEXT PRIMARY KEY,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        sources INTEGER NOT NULL DEFAULT 0,
+        chunks_added INTEGER NOT NULL DEFAULT 0,
+        chunks_removed INTEGER NOT NULL DEFAULT 0,
+        embedded INTEGER NOT NULL DEFAULT 0,
+        error TEXT
+      );
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.reduce(

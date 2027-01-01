@@ -59,7 +59,7 @@ export function App() {
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [model, setModel] = useState("llama3.2:3b");
+  const [model, setModel] = useState("qwen2.5-3b-instruct");
   const [mode, setMode] = useState<PermissionMode>("ask");
   const [savedNote, setSavedNote] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -267,8 +267,8 @@ export function App() {
             {apiDown
               ? "سرور محلی در دسترس نیست"
               : serverOk
-                ? "مدل محلی آماده است"
-                : "سرور مدل در دسترس نیست"}
+                ? "موتور محلی آماده است"
+                : "موتور محلی در دسترس نیست"}
           </span>
         </div>
       </aside>
@@ -459,12 +459,12 @@ export function App() {
                       ? "در دسترس نیست"
                       : status
                         ? serverOk
-                          ? `آماده (${status.modelServer.version ?? "Ollama"})`
+                          ? `آماده (${status.modelServer.version ?? "موتور محلی"})`
                           : "در دسترس نیست"
                         : "…"}
                   </dd>
-                  <dt>نشانی سرور</dt>
-                  <dd dir="ltr">{status?.modelServer.url ?? "http://127.0.0.1:11434"}</dd>
+                  <dt>موتور / پوشهٔ مدل‌ها</dt>
+                  <dd dir="ltr">{status?.modelServer.url ?? "~/.kia/models"}</dd>
                   <dt>پایگاه داده</dt>
                   <dd dir="ltr">
                     {status ? `${status.database.path} (v${status.database.schemaVersion})` : "…"}
@@ -474,7 +474,8 @@ export function App() {
                 </dl>
                 {status && !serverOk && !apiDown && (
                   <p className="hint">
-                    {status.modelServer.error ?? "Ollama را شروع کن تا گفتگو کار کند."}
+                    {status.modelServer.error ??
+                      "موتور محلی را آماده کن (kia engine install و kia models pull) تا گفتگو کار کند."}
                   </p>
                 )}
               </div>
