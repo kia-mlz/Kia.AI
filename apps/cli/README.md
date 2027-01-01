@@ -21,24 +21,30 @@ ollama pull llama3.2:3b
 
 ## Commands
 
-| Command                | Purpose                                                                            |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `chat`                 | Interactive chat with streaming and tool approvals                                 |
-| `ask <text...>`        | One task, one answer, then exit                                                    |
-| `models`               | List models on the local Ollama server with capabilities                           |
-| `models pull <name>`   | Download a model after a fit and disk check and your consent (`--yes`)             |
-| `models remove <name>` | Remove a model after your confirmation (`--yes`)                                   |
-| `tests [name]`         | List detected project test commands; add `--run [--yes] [--timeout ms]` to run one |
-| `git status`           | Show changed files in the workspace                                                |
-| `git suggest`          | Suggest a commit message from the changed files                                    |
-| `git branch [name]`    | List branches, or create and switch to a new branch                                |
-| `git switch <name>`    | Switch to an existing branch                                                       |
-| `git commit -m <msg>`  | Commit the changed files (never pushes)                                            |
-| `sessions`             | List saved conversations                                                           |
-| `backup`               | Write a consistent database backup to `~/.kia/backups`                             |
-| `restore <file>`       | Restore the database from a backup                                                 |
-| `doctor`               | Check database, workspace, and model server                                        |
-| `help`, `version`      | Usage and version                                                                  |
+| Command                                 | Purpose                                                                            |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| `chat`                                  | Interactive chat with streaming and tool approvals                                 |
+| `ask <text...>`                         | One task, one answer, then exit                                                    |
+| `models`                                | List models on the local Ollama server with capabilities                           |
+| `models pull <name>`                    | Download a model after a fit and disk check and your consent (`--yes`)             |
+| `models remove <name>`                  | Remove a model after your confirmation (`--yes`)                                   |
+| `tests [name]`                          | List detected project test commands; add `--run [--yes] [--timeout ms]` to run one |
+| `git status`                            | Show changed files in the workspace                                                |
+| `git suggest`                           | Suggest a commit message from the changed files                                    |
+| `git branch [name]`                     | List branches, or create and switch to a new branch                                |
+| `git switch <name>`                     | Switch to an existing branch                                                       |
+| `git commit -m <msg>`                   | Commit the changed files (never pushes)                                            |
+| `sessions`                              | List saved conversations                                                           |
+| `memory`                                | List saved memories (`--category` filters the list)                                |
+| `memory search <text>`                  | Search memories by keyword                                                         |
+| `memory add <text>`                     | Add a memory by hand (`--category`, default `user`)                                |
+| `memory delete <id>`                    | Delete one memory                                                                  |
+| `memory mode [off\|ask\|auto]`          | Show or set automatic memory extraction                                            |
+| `memory extract [--session id] [--yes]` | Find memory candidates in a saved session                                          |
+| `backup`                                | Write a consistent database backup to `~/.kia/backups`                             |
+| `restore <file>`                        | Restore the database from a backup                                                 |
+| `doctor`                                | Check database, workspace, and model server                                        |
+| `help`, `version`                       | Usage and version                                                                  |
 
 ## Options and environment
 
@@ -66,6 +72,17 @@ ollama pull llama3.2:3b
 - `kia git` never pushes, resets, or force-updates anything.
 - The model can call the `run_tests` tool in chat; it goes through the normal
   permission gate and audit log.
+
+## Memory
+
+- Automatic extraction reads only your messages. Rules match English and
+  Persian statements (name, preferences, habits, "remember ...").
+- Modes: `off`, `ask` (default: show each candidate and ask `Save this memory?`),
+  `auto`. Change with `kia memory mode <mode>`.
+- `kia ask` saves only in `auto` mode. Text that looks like a password or
+  token is never suggested or saved.
+- `kia memory extract` scans a saved session and asks before saving. Without a
+  terminal it needs `--yes`.
 
 ## Safety
 

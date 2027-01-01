@@ -72,6 +72,19 @@ describe("parseArgs", () => {
     expect(parseArgs(["models", "--profile", "max"]).error).toContain("--profile must be one of");
   });
 
+  test("parses the memory command and validates the category", () => {
+    const parsed = parseArgs(["memory", "add", "I", "prefer", "tea", "--category", "user"]);
+    expect(parsed.command).toBe("memory");
+    expect(parsed.positionals).toEqual(["add", "I", "prefer", "tea"]);
+    expect(parsed.category).toBe("user");
+    const extract = parseArgs(["memory", "extract", "--session", "s1", "--yes"]);
+    expect(extract.session).toBe("s1");
+    expect(extract.yes).toBe(true);
+    expect(parseArgs(["memory", "list", "--category", "nope"]).error).toContain(
+      "--category must be one of",
+    );
+  });
+
   test("reports unknown commands, unknown options, and bad values", () => {
     expect(parseArgs(["nope"]).error).toContain("Unknown command");
     expect(parseArgs(["chat", "--bad", "x"]).error).toContain("Unknown option");

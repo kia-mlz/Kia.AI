@@ -12,6 +12,16 @@ import {
   suggestCommitMessage,
   truncateDiff,
 } from "@kia/coding";
+import {
+  getExtractionMode,
+  isMemoryExtractionMode,
+  looksLikeSecret,
+  MEMORY_EXTRACTION_MODES,
+  type MemoryCandidate,
+  pendingCandidates,
+  saveMemories,
+  setExtractionMode,
+} from "@kia/memory";
 import { formatBytes, ModelManager, type PullProgress, type ResourceProfile } from "@kia/models";
 import { PermissionEngine, type PermissionMode } from "@kia/permissions";
 import { type ModelProvider, OllamaProvider } from "@kia/providers";
@@ -20,6 +30,7 @@ import {
   backupDatabase,
   backupFilePath,
   KiaDatabase,
+  MemoryStore,
   RestoreError,
   restoreDatabase,
   SessionStore,
@@ -103,6 +114,8 @@ async function main(argv: string[]): Promise<number> {
         });
       case "sessions":
         return runSessions(database);
+      case "memory":
+        return await runMemoryCommand(database, parsed);
       case "backup":
         return runBackup(database, settings);
       case "doctor":
@@ -280,6 +293,193 @@ function runSessions(database: KiaDatabase): number {
   line("");
   line("Continue a session with: kia chat --session <id>");
   return 0;
+}
+
+function printMemory(memory: { id: string; category: string; content: string }): void {
+  line(`${memory.id}  [${memory.category}]  ${memory.content}`);
+}
+
+async function runMemoryCommand(
+  database: KiaDatabase,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const store = new MemoryStore(database);
+  const settings = new SettingsStore(database);
+  const sub = parsed.positionals[0] ?? "list";
+  const category = parsed.category;
+  if (sub === "list") {
+    const memories = store.list({ ...(category ? { category } : {}), limit: 50 });
+    if (memories.length === 0) {
+      line("No saved memories.");
+      return 0;
+    }
+    for (const memory of memories) printMemory(memory);
+    return 0;
+  }
+  if (sub === "search") {
+    const query = parsed.positionals.slice(1).join(" ").trim();
+    if (query.length === 0) {
+      line("Usage: kia memory search <text>");
+      return 2;
+    }
+    const memories = store.search(query, { ...(category ? { category } : {}), limit: 20 });
+    if (memories.length === 0) {
+      line("No matching memories.");
+      return 0;
+    }
+    for (const memory of memories) printMemory(memory);
+    return 0;
+  }
+  if (sub === "add") {
+    const content = parsed.positionals.slice(1).join(" ").trim();
+    if (content.length === 0) {
+      line("Usage: kia memory add <text> [--category user]");
+      return 2;
+    }
+    if (looksLikeSecret(content)) {
+      line("Refused: the text looks like it holds a password or token.");
+      return 1;
+    }
+    const created = store.create({
+      category: category ?? "user",
+      content,
+      source: "manual",
+      confidence: 1,
+      relevance: 0.8,
+    });
+    if (created.duplicate) {
+      line(`Already saved: ${created.memory.id}`);
+      return 0;
+    }
+    line(`Added memory ${created.memory.id} [${created.memory.category}]`);
+    return 0;
+  }
+  if (sub === "delete") {
+    const id = parsed.positionals[1];
+    if (!id) {
+      line("Usage: kia memory delete <id>");
+      return 2;
+    }
+    if (!store.delete(id)) {
+      line(`Memory not found: ${id}`);
+      return 1;
+    }
+    line(`Deleted memory ${id}.`);
+    return 0;
+  }
+  if (sub === "mode") {
+    const requested = parsed.positionals[1];
+    if (!requested) {
+      line(`Memory extraction mode: ${getExtractionMode(settings)}`);
+      line(
+        `Modes: ${MEMORY_EXTRACTION_MODES.join(", ")} (off, ask before saving, or save automatically).`,
+      );
+      return 0;
+    }
+    if (!isMemoryExtractionMode(requested)) {
+      line(`Unknown mode: ${requested}. Use off, ask, or auto.`);
+      return 2;
+    }
+    setExtractionMode(settings, requested);
+    line(`Memory extraction mode set to ${requested}.`);
+    return 0;
+  }
+  if (sub === "extract") {
+    const sessions = new SessionStore(database);
+    const sessionId = parsed.session ?? sessions.list({ limit: 1 })[0]?.id;
+    if (!sessionId) {
+      line("No saved sessions.");
+      return 0;
+    }
+    if (!sessions.get(sessionId)) {
+      line(`Session not found: ${sessionId}`);
+      return 1;
+    }
+    const candidates = pendingCandidates(store, sessions.listMessages(sessionId), { sessionId });
+    if (candidates.length === 0) {
+      line("No new memory candidates found.");
+      return 0;
+    }
+    line(`Memory candidates from session ${sessionId}:`);
+    for (const [index, candidate] of candidates.entries()) {
+      line(`  ${index + 1}. [${candidate.category}] ${candidate.content}`);
+    }
+    let approved = parsed.yes === true;
+    if (!approved) {
+      if (!process.stdin.isTTY) {
+        line(
+          `Save ${candidates.length} memory candidate(s)? Run with --yes to confirm without a prompt.`,
+        );
+        return 2;
+      }
+      const reader = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const answer = (
+          await reader.question(`Save ${candidates.length} memory candidate(s)? [y/N] `)
+        )
+          .trim()
+          .toLowerCase();
+        approved = answer === "y" || answer === "yes";
+      } finally {
+        reader.close();
+      }
+    }
+    if (!approved) {
+      line("Cancelled. Nothing was saved.");
+      return 1;
+    }
+    const result = saveMemories(store, candidates);
+    for (const memory of result.saved) {
+      line(`Saved [${memory.category}] ${memory.content} (${memory.id})`);
+    }
+    for (const duplicate of result.duplicates) {
+      line(`Already saved: ${duplicate.content}`);
+    }
+    for (const rejected of result.rejected) {
+      line(`Skipped (looks like a secret): ${rejected.content}`);
+    }
+    return 0;
+  }
+  line("Usage: kia memory [list|search <text>|add <text>|delete <id>|mode [off|ask|auto]|extract]");
+  return 2;
+}
+
+/**
+ * Offer or save memories from one user message, according to the saved mode.
+ * Without `confirm` (non-interactive use), only the `auto` mode saves.
+ */
+async function maybeSaveMemories(
+  database: KiaDatabase,
+  sessionId: string,
+  userText: string,
+  confirm?: (candidates: MemoryCandidate[]) => Promise<boolean>,
+): Promise<void> {
+  const mode = getExtractionMode(new SettingsStore(database));
+  if (mode === "off") return;
+  if (mode === "ask" && !confirm) return;
+  const store = new MemoryStore(database);
+  const candidates = pendingCandidates(store, [{ role: "user", content: userText }], {
+    sessionId,
+  });
+  if (candidates.length === 0) return;
+  if (mode === "ask") {
+    line("");
+    for (const candidate of candidates) {
+      line(`Memory candidate [${candidate.category}]: ${candidate.content}`);
+    }
+    const approved = confirm ? await confirm(candidates) : false;
+    if (!approved) {
+      line("Memory not saved.");
+      return;
+    }
+  }
+  const result = saveMemories(store, candidates);
+  for (const memory of result.saved) {
+    line(`Memory saved [${memory.category}]: ${memory.content}`);
+  }
+  for (const rejected of result.rejected) {
+    line(`Memory skipped (looks like a secret): ${rejected.content}`);
+  }
 }
 
 function runBackup(database: KiaDatabase, settings: SettingsStore): number {
@@ -646,7 +846,13 @@ async function runChat(
         line("Unknown chat command. Type /help.");
         continue;
       }
-      await printAnswer(runner, text);
+      const ok = await printAnswer(runner, text);
+      if (ok && process.stdin.isTTY) {
+        await maybeSaveMemories(database, runner.sessionId, text, async () => {
+          const answer = (await reader.question("Save this memory? [y/N] ")).trim().toLowerCase();
+          return answer === "y" || answer === "yes";
+        });
+      }
     }
     return 0;
   } finally {
@@ -677,6 +883,7 @@ async function runAsk(
       extraTools: CODING_TOOLS,
     });
     const result = await printAnswer(runner, task);
+    if (result) await maybeSaveMemories(database, runner.sessionId, task);
     return result ? 0 : 1;
   } finally {
     reader.close();

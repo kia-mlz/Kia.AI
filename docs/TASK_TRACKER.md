@@ -17,10 +17,10 @@ Updated: 2027-01-01
 - [x] Phase 7: `@kia/coding` — unified diff preview, approved all-or-nothing file changes with conflict checks, test command detection and runs (`run_tests` tool), git status/branch/commit help, CLI `kia tests` and `kia git`
 - [x] Coding tests and docs (`docs/phases/PHASE-7.md`)
 - [x] Local mirror on macOS: `scripts/mirror.sh`, `bun run mirror`, LaunchAgent `com.kiadot.kia-mirror` every 300 s
+- [x] Memory extraction from conversations with user controls: `@kia/memory`, `off`/`ask`/`auto` modes, secret filter, deduplication, CLI `kia memory`
 
 ## Next
 
-- [ ] Memory extraction from conversations with user controls
 - [ ] Semantic memory search with a local embedding model
 - [ ] Phase 5: KiaDot design tokens and desktop app (blocked on Brand Book assets and Rust)
 

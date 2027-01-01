@@ -1,6 +1,6 @@
 # Implementation Status
 
-Updated: 2026-12-31
+Updated: 2027-01-01
 
 | Area                                                                                        | Package              | Status      | Evidence                                                       |
 | ------------------------------------------------------------------------------------------- | -------------------- | ----------- | -------------------------------------------------------------- |
@@ -12,8 +12,9 @@ Updated: 2026-12-31
 | File, search, shell, git, project tools + registry                                          | `@kia/tools`         | Implemented | 32 tests                                                       |
 | SQLite storage, sessions, migrations, audit sink, backup/restore                            | `@kia/storage`       | Implemented | 19 tests                                                       |
 | Persistent memory records (keyword search, sources, expiry, duplicates)                     | `@kia/storage`       | Implemented | included in storage tests                                      |
-| Semantic recall, automatic memory extraction                                                | `@kia/memory`        | Not started | —                                                              |
-| CLI app (`chat`, `ask`, `models`, `sessions`, `backup`, `restore`, `doctor`)                | `apps/cli`           | Implemented | 10 tests; real Ollama not tested here                          |
+| Automatic memory extraction from conversations (rules, secret filter, consent modes)        | `@kia/memory`        | Implemented | 12 tests; chat prompt with a real model not tested             |
+| Semantic recall                                                                             | —                    | Not started | —                                                              |
+| CLI app (`chat`, `ask`, `models`, `sessions`, `memory`, `backup`, `restore`, `doctor`)      | `apps/cli`           | Implemented | 12 tests; real Ollama not tested here                          |
 | Desktop app (Tauri + React), KiaDot design system                                           | `apps/desktop`       | Not started | Needs Rust and Brand Book source assets                        |
 | Model Manager (fit report, consent pull, removal)                                           | `@kia/models`        | Implemented | 16 tests; real Ollama download not tested here                 |
 | Coding workflow: diff preview, approved changes, test detection/run, git branch/commit help | `@kia/coding`        | Implemented | 31 tests; interactive chat prompt not tested with a real model |

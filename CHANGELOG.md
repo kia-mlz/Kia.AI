@@ -9,6 +9,12 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/memory`: deterministic memory extraction from user messages (English
+  and Persian rules), a secret filter, deduplication, and `off`/`ask`/`auto`
+  extraction modes. `MemoryStore.has()` checks for an existing memory.
+- CLI: `kia memory [list|search|add|delete|mode|extract]`, `--category` option,
+  and memory suggestions (with consent) after chat answers.
+- Phase report `docs/phases/MEMORY-EXTRACTION.md`.
 - Local macOS mirror: `scripts/mirror.sh` and `bun run mirror` keep a bare
   copy of `origin` at `~/.kia/mirror/Kia.AI.git`. A user LaunchAgent
   `com.kiadot.kia-mirror` runs it every 300 seconds and at login.

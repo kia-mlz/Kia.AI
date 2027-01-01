@@ -1,0 +1,16 @@
+{
+  "name": "@kia/memory",
+  "version": "0.1.0",
+  "description": "Memory extraction for Kia.AI: deterministic candidate detection from conversations, secret filtering, deduplication, and user-controlled extraction modes.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/storage": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

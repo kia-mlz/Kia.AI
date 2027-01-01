@@ -1,11 +1,13 @@
 import { RESOURCE_PROFILES, type ResourceProfile } from "@kia/models";
 import { PERMISSION_MODES, type PermissionMode } from "@kia/permissions";
+import { MEMORY_CATEGORIES, type MemoryCategory } from "@kia/storage";
 
 export const CLI_COMMANDS = [
   "chat",
   "ask",
   "models",
   "sessions",
+  "memory",
   "backup",
   "restore",
   "tests",
@@ -33,6 +35,8 @@ export interface ParsedArgs {
   /** Test timeout in milliseconds. */
   timeoutMs?: number;
   profile?: ResourceProfile;
+  /** Memory category for `kia memory add|list|search`. */
+  category?: MemoryCategory;
   error?: string;
 }
 
@@ -123,6 +127,15 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         }
         parsed.profile = value as ResourceProfile;
         break;
+      case "category":
+        if (!value || !MEMORY_CATEGORIES.includes(value as MemoryCategory)) {
+          return {
+            ...parsed,
+            error: `--category must be one of: ${MEMORY_CATEGORIES.join(", ")}.`,
+          };
+        }
+        parsed.category = value as MemoryCategory;
+        break;
       case "help":
         parsed.command = "help";
         break;
@@ -151,6 +164,13 @@ Usage:
   kia models pull <name>        Download a model (asks first, or use --yes)
   kia models remove <name>      Remove a local model (asks first, or use --yes)
   kia sessions                  List saved conversations
+  kia memory [list]             List saved memories
+  kia memory search <text>      Search memories by keyword
+  kia memory add <text>         Add a memory you write yourself
+  kia memory delete <id>        Delete one memory
+  kia memory mode [off|ask|auto]
+                                Show or set automatic memory extraction
+  kia memory extract [options]  Find memories in a saved session and save them
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
   kia tests [name] [options]    List project test commands; --run executes one
@@ -170,6 +190,8 @@ Options:
   --run                Run the detected test command (kia tests)
   --timeout <ms>       Test timeout in milliseconds (default 120000)
   -m, --message <text> Commit message (kia git commit)
+  --category <name>    Memory category: working | conversation | user | project |
+                       knowledge | execution | skill (default: user)
 
 Chat commands:
   /exit                Leave the chat

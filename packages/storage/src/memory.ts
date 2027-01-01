@@ -153,6 +153,18 @@ export class MemoryStore {
     return row ? toMemory(row) : undefined;
   }
 
+  /** True when an identical memory (same category, project, and text) exists. */
+  has(category: MemoryCategory, content: string, projectId: string | null = null): boolean {
+    const needle = normalize(content);
+    if (needle.length === 0) return false;
+    const rows = this.database.db
+      .query<MemoryRow, [string, string | null]>(
+        "SELECT * FROM memories WHERE category = ? AND project_id IS ?",
+      )
+      .all(category, projectId);
+    return rows.some((row) => normalize(row.content) === needle);
+  }
+
   update(id: string, input: UpdateMemoryInput): MemoryRecord | undefined {
     const current = this.get(id);
     if (!current) return undefined;

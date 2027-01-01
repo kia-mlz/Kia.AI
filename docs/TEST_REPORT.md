@@ -3,14 +3,14 @@
 Date: 2027-01-01. Environment: macOS (Apple Silicon), Bun 1.5.0. Earlier
 Phases 2–6 were verified on Linux (cloud VM), Bun 1.3.14.
 
-## Commands and results (Phase 7)
+## Commands and results (memory extraction)
 
-| Check                      | Command             | Result                                                                                                  |
-| -------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| Typecheck                  | `bun run typecheck` | Passed                                                                                                  |
-| Lint and format            | `bun run lint`      | Passed                                                                                                  |
-| Unit and integration tests | `bun test`          | 161 passed, 0 failed, 10 files                                                                          |
-| Build                      | `bun run build`     | Passed: 9 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, cli) |
+| Check                      | Command             | Result                                                                                                           |
+| -------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Typecheck                  | `bun run typecheck` | Passed                                                                                                           |
+| Lint and format            | `bun run lint`      | Passed                                                                                                           |
+| Unit and integration tests | `bun test`          | 174 passed, 0 failed, 11 files                                                                                   |
+| Build                      | `bun run build`     | Passed: 10 packages (shared, providers, agent-runtime, permissions, tools, storage, models, coding, memory, cli) |
 
 Test files:
 
@@ -25,7 +25,8 @@ Test files:
 | `packages/models/test/models.test.ts`           | 16    |
 | `packages/coding/test/diff-changes.test.ts`     | 14    |
 | `packages/coding/test/tests-git.test.ts`        | 17    |
-| `apps/cli/test/runner.test.ts`                  | 11    |
+| `packages/memory/test/memory.test.ts`           | 12    |
+| `apps/cli/test/runner.test.ts`                  | 12    |
 
 ## Manual CLI checks (temp `KIA_HOME`)
 
@@ -41,8 +42,14 @@ Test files:
 | `kia models pull llama3.2:3b` (no TTY) | Asks for `--yes`, exit 2; nothing downloaded                        |
 | `kia tests`                            | Listed test, typecheck, lint, build, check commands                 |
 | `kia tests lint --run --yes`           | Ran `bun run lint`, passed                                          |
-| `kia git status                        | suggest                                                             | commit -m` | Worked in a temp repository |
+| `kia git status                        | suggest                                                             | commit -m` | Worked in a temp repository            |
 | `kia git branch <name>`                | Created and listed the branch in a temp repository                  |
+| `kia memory mode [off                  | ask                                                                 | auto]`     | Showed `ask`, set `auto`, read it back |
+| `kia memory add <text>`                | Saved, duplicate reported, secret refused (exit 1)                  |
+| `kia memory list`, `search <text>`     | Listed and found the saved memory                                   |
+| `kia memory extract` (no TTY)          | Asked for `--yes`, exit 2, nothing saved                            |
+| `kia memory extract --yes`             | Saved 2 candidates; second run found none                           |
+| `kia memory delete <id>`               | Deleted; missing id exit 1                                          |
 
 ## Not tested (blocked or out of scope)
 

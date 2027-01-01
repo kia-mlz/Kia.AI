@@ -5,8 +5,8 @@ Updated: 2027-01-01
 ## Current phase
 
 Phase 7 done (`@kia/coding`: diff preview, approved file changes, project test
-detection and runs, git branch and commit help; CLI `kia tests` and `kia git`).
-Next: semantic memory and memory extraction.
+detection and runs, git branch and commit help; CLI `kia tests` and `kia git`)
+and memory extraction done (`@kia/memory`, `kia memory`). Next: semantic memory.
 
 ## Completed
 
@@ -22,18 +22,24 @@ Next: semantic memory and memory extraction.
 - Model Manager: hardware detection, resource profiles, fit report, consent
   pull, removal (`docs/phases/MODEL-MANAGER.md`).
 - Phase 7: coding workflow (`docs/phases/PHASE-7.md`).
+- Memory extraction: rule-based candidates from user messages, secret filter,
+  deduplication, `off`/`ask`/`auto` modes, CLI `kia memory`
+  (`docs/phases/MEMORY-EXTRACTION.md`).
 
 ## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 161 passed, 0 failed (10 files)
-- `bun run build`: 9 packages built
+- `bun test`: 174 passed, 0 failed (11 files)
+- `bun run build`: 10 packages built
 - CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
   `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
   Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
   `kia git status|suggest|branch|commit -m` in a temp repository.
+  Memory manual runs in a temp `KIA_HOME`: `kia memory mode`, `add` (saved,
+  duplicate, secret refused), `list`, `search`, `extract` (no `--yes` exit 2,
+  `--yes` saved 2, again none), `delete`.
 - Local mirror: first run cloned `origin`, second run updated it, `main` =
   `5856928`. The LaunchAgent loaded and ran through `launchctl`.
 
@@ -54,7 +60,7 @@ Compatibility note: `Not tested` below still applies to real model runs.
 1. Phase 5 (desktop) is blocked on Brand Book assets and Rust. In the meantime
    the CLI is the user-facing app.
 2. Semantic memory: choose a local embedding model and an optional interface.
-   Keyword memory works now.
+   Keyword memory and rule-based extraction work now.
 3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
 4. Remote GitHub mirror to a second repository: not set up. The user has no
    second repository yet; the local mirror below covers this for now.
@@ -83,7 +89,7 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 
 ## Next actions
 
-1. Automatic memory extraction from conversations (user-controlled).
-2. Semantic memory search with a local embedding model (optional).
-3. Model load/unload control and real usage measurement after load.
-4. Set up a remote mirror when the user has a second repository.
+1. Semantic memory search with a local embedding model (optional).
+2. Model load/unload control and real usage measurement after load.
+3. Set up a remote mirror when the user has a second repository.
+4. Optional model-assisted memory extraction on top of the rule-based one.
