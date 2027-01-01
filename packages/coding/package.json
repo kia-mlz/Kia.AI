@@ -1,0 +1,20 @@
+{
+  "name": "@kia/coding",
+  "version": "0.1.0",
+  "description": "Coding workflow for Kia.AI: diff previews, approved file changes, project test detection and runs, and git branch and commit help.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/agent-runtime": "workspace:*",
+    "@kia/permissions": "workspace:*",
+    "@kia/providers": "workspace:*",
+    "@kia/shared": "workspace:*",
+    "@kia/tools": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

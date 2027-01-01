@@ -1,12 +1,12 @@
 # Project State
 
-Updated: 2026-12-31
+Updated: 2027-01-01
 
 ## Current phase
 
-Phase 6 done (storage, memory records, CLI) and Model Manager done
-(`@kia/models`, `kia models list|pull|remove`). Next: Phase 7 (coding agent
-workflow) and semantic memory.
+Phase 7 done (`@kia/coding`: diff preview, approved file changes, project test
+detection and runs, git branch and commit help; CLI `kia tests` and `kia git`).
+Next: semantic memory and memory extraction.
 
 ## Completed
 
@@ -21,16 +21,21 @@ workflow) and semantic memory.
   restore, CLI app (`docs/phases/PHASE-6.md`, `apps/cli/README.md`).
 - Model Manager: hardware detection, resource profiles, fit report, consent
   pull, removal (`docs/phases/MODEL-MANAGER.md`).
+- Phase 7: coding workflow (`docs/phases/PHASE-7.md`).
 
-## Verified checks (this session, Linux, Bun 1.3.14)
+## Verified checks (macOS Apple Silicon, Bun 1.5.0)
 
 - `bun install`: ok
 - `bun run typecheck`: ok
 - `bun run lint`: ok
-- `bun test`: 130 passed, 0 failed (8 files)
-- `bun run build`: 8 packages built
-- CLI manual runs in a temp `KIA_HOME`: `version`, `help`, `doctor`, `sessions`,
-  `backup`, bad `restore` (rejected), `restore` usage.
+- `bun test`: 161 passed, 0 failed (10 files)
+- `bun run build`: 9 packages built
+- CLI manual runs: earlier checks in a temp `KIA_HOME` (`version`, `help`,
+  `doctor`, `sessions`, `backup`, bad `restore` rejected, `restore` usage);
+  Phase 7 manual runs: `kia tests`, `kia tests lint --run --yes`, and
+  `kia git status|suggest|branch|commit -m` in a temp repository.
+
+Compatibility note: `Not tested` below still applies to real model runs.
 
 ## Known bugs and gaps
 
@@ -49,6 +54,7 @@ workflow) and semantic memory.
 2. Semantic memory: choose a local embedding model and an optional interface.
    Keyword memory works now.
 3. OS sandbox for `run_command`: macOS `sandbox-exec` profile is one option.
+4. GitHub mirror: the destination is not defined yet; ask the user.
 
 ## Publishing rule
 
@@ -59,7 +65,7 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
 
 ## Next actions
 
-1. Phase 7: coding agent workflow — diff preview and change approval, test
-   command detection, git branch and commit help on top of the existing tools.
-2. Automatic memory extraction from conversations (user-controlled).
+1. Automatic memory extraction from conversations (user-controlled).
+2. Semantic memory search with a local embedding model (optional).
 3. Model load/unload control and real usage measurement after load.
+4. Define the GitHub mirror destination with the user.

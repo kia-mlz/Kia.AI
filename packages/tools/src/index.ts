@@ -21,6 +21,10 @@ export {
   errorOutcome,
   type KiaTool,
   okOutcome,
+  optionalBoolean,
+  optionalNumber,
+  optionalString,
+  requireString,
   type ToolContext,
 } from "./types.ts";
 export { isRegularFile, SKIPPED_DIRS, walkFiles } from "./walk.ts";

@@ -8,6 +8,8 @@ export const CLI_COMMANDS = [
   "sessions",
   "backup",
   "restore",
+  "tests",
+  "git",
   "doctor",
   "help",
   "version",
@@ -24,6 +26,12 @@ export interface ParsedArgs {
   session?: string;
   /** Confirm a model download or removal (the `--yes` flag). */
   yes?: boolean;
+  /** Run detected tests now (`kia tests --run`). */
+  run?: boolean;
+  /** Commit message for `kia git commit`. */
+  message?: string;
+  /** Test timeout in milliseconds. */
+  timeoutMs?: number;
   profile?: ResourceProfile;
   error?: string;
 }
@@ -51,6 +59,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   while (args.length > 0) {
     const token = args.shift();
     if (token === undefined) break;
+    if (token === "-m") {
+      const message = args.shift();
+      if (!message) return { ...parsed, error: "-m needs a message." };
+      parsed.message = message;
+      continue;
+    }
     if (!token.startsWith("--")) {
       positionals.push(token);
       continue;
@@ -60,8 +74,24 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       parsed.yes = true;
       continue;
     }
+    if (flag === "run") {
+      parsed.run = true;
+      continue;
+    }
     const value = inline ?? args.shift();
     switch (flag) {
+      case "message":
+        if (!value) return { ...parsed, error: "--message needs a value." };
+        parsed.message = value;
+        break;
+      case "timeout": {
+        const number = Number(value);
+        if (!value || !Number.isFinite(number) || number < 1000 || number > 600_000) {
+          return { ...parsed, error: "--timeout must be milliseconds between 1000 and 600000." };
+        }
+        parsed.timeoutMs = Math.floor(number);
+        break;
+      }
       case "model":
         if (!value) return { ...parsed, error: "--model needs a value." };
         parsed.model = value;
@@ -123,6 +153,9 @@ Usage:
   kia sessions                  List saved conversations
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
+  kia tests [name] [options]    List project test commands; --run executes one
+  kia git [status|branch|switch|commit|suggest]
+                                Git status, branch, and commit help
   kia doctor [options]          Check database, workspace, and model server
   kia help                      Show this text
   kia version                   Show the version
@@ -133,7 +166,10 @@ Options:
   --workspace <path>   Workspace folder (default: current folder)
   --session <id>       Continue an existing session
   --profile <profile>  low | balanced | high memory budget (default: balanced)
-  --yes                Confirm a model download or removal without a prompt
+  --yes                Confirm a download, removal, or test run without a prompt
+  --run                Run the detected test command (kia tests)
+  --timeout <ms>       Test timeout in milliseconds (default 120000)
+  -m, --message <text> Commit message (kia git commit)
 
 Chat commands:
   /exit                Leave the chat

@@ -3,11 +3,12 @@
 Kia.AI is a local-first AI agent and personal assistant platform. It runs on your
 own computer with local open-weight models. No paid API and no account are needed.
 
-> **Status: early development (Phases 0–4 and 6 complete).** There is a working
-> command line app: local Ollama chat with streaming, an agent loop, workspace
-> tools with permission modes, SQLite history, memory records, and audit logs.
-> The desktop app, the KiaDot design system, and semantic recall are not
-> implemented yet. See [docs/ROADMAP.md](docs/ROADMAP.md) and
+> **Status: early development (Phases 0–4, 6, and 7 complete).** There is a
+> working command line app: local Ollama chat with streaming, an agent loop,
+> workspace tools with permission modes, SQLite history, memory records, audit
+> logs, and a coding workflow (diff preview, approved changes, project tests,
+> git help). The desktop app, the KiaDot design system, and semantic recall are
+> not implemented yet. See [docs/ROADMAP.md](docs/ROADMAP.md) and
 > [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md).
 
 ## Principles
@@ -34,6 +35,7 @@ own computer with local open-weight models. No paid API and no account are neede
 | File, search, shell, git tools with permissions   | Implemented                 |
 | SQLite sessions, memory, backup and restore       | Implemented                 |
 | CLI app (`kia chat`, `ask`, `models`, `doctor`)   | Implemented                 |
+| Coding workflow (diff preview, tests, git help)   | Implemented                 |
 | Desktop application                               | Planned                     |
 | Skills, MCP, hooks                                | Planned                     |
 | Image, video, and audio backends                  | Planned                     |

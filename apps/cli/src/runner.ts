@@ -8,7 +8,7 @@ import {
   SqliteAuditLog,
   ToolCallStore,
 } from "@kia/storage";
-import { ToolRegistry } from "@kia/tools";
+import { BUILTIN_TOOLS, type KiaTool, ToolRegistry } from "@kia/tools";
 
 export interface ChatRunnerOptions {
   provider: ModelProvider;
@@ -25,6 +25,8 @@ export interface ChatRunnerOptions {
   systemPrompt?: string;
   /** Audit destination. Defaults to the SQLite audit log. */
   audit?: AuditSink;
+  /** Extra tools added to the built-in workspace tools (for example `run_tests`). */
+  extraTools?: readonly KiaTool[];
   retryBaseMs?: number;
 }
 
@@ -63,7 +65,12 @@ export class ChatRunner {
     this.toolCalls = new ToolCallStore(options.database);
     this.events = new AppEventStore(options.database);
     const audit: AuditSink = options.audit ?? new SqliteAuditLog(options.database);
-    this.registry = new ToolRegistry({ workspace: options.workspace, mode: options.mode, audit });
+    this.registry = new ToolRegistry({
+      workspace: options.workspace,
+      mode: options.mode,
+      audit,
+      tools: [...BUILTIN_TOOLS, ...(options.extraTools ?? [])],
+    });
     this.permissionGate = options.permissionGate;
     this.retryBaseMs = options.retryBaseMs;
     this.systemPrompt = [

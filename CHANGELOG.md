@@ -9,6 +9,15 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/coding`: unified diff preview, all-or-nothing file changes that need
+  explicit approval and fail on conflict, project test command detection and
+  runs with output summaries, and git status, branch, and commit helpers
+  (no push). Includes the `run_tests` agent tool.
+- CLI: `kia tests [name] [--run] [--yes] [--timeout ms]` and
+  `kia git status | suggest | branch [name] | switch <name> | commit -m <msg>`.
+  The chat approval prompt now shows a diff preview for file writes.
+- Phase report `docs/phases/PHASE-7.md`.
+
 - `@kia/models`: hardware detection, resource profiles (`low`, `balanced`,
   `high`), model fit report, and a Model Manager that downloads a model only
   after explicit consent and a compatibility and disk check, and removes a

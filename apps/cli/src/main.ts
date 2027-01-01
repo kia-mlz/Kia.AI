@@ -3,8 +3,17 @@ import { accessSync, constants } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import type { AgentEvent, PermissionGate } from "@kia/agent-runtime";
+import {
+  CODING_TOOLS,
+  detectTestCommands,
+  GitWorkspace,
+  previewFromToolCall,
+  requestTestRun,
+  suggestCommitMessage,
+  truncateDiff,
+} from "@kia/coding";
 import { formatBytes, ModelManager, type PullProgress, type ResourceProfile } from "@kia/models";
-import type { PermissionMode } from "@kia/permissions";
+import { PermissionEngine, type PermissionMode } from "@kia/permissions";
 import { type ModelProvider, OllamaProvider } from "@kia/providers";
 import { databasePath, kiaHome } from "@kia/shared";
 import {
@@ -98,6 +107,10 @@ async function main(argv: string[]): Promise<number> {
         return runBackup(database, settings);
       case "doctor":
         return await runDoctor(database, provider, options.workspace);
+      case "tests":
+        return await runTestsCommand(options, parsed);
+      case "git":
+        return await runGitCommand(options, parsed);
       case "chat":
         return await runChat(database, provider, options);
       case "ask": {
@@ -350,7 +363,10 @@ async function runDoctor(
   return healthy ? 0 : 1;
 }
 
-function makeGate(reader: ReturnType<typeof createInterface> | undefined): PermissionGate {
+function makeGate(
+  reader: ReturnType<typeof createInterface> | undefined,
+  workspace: string,
+): PermissionGate {
   return async (call, reason) => {
     if (!reader || !process.stdin.isTTY) {
       line(`[denied] ${call.name}: ${reason} (no interactive console to ask)`);
@@ -358,10 +374,199 @@ function makeGate(reader: ReturnType<typeof createInterface> | undefined): Permi
     }
     line("");
     line(`Permission needed for tool "${call.name}": ${reason}`);
-    line(`Arguments: ${JSON.stringify(call.arguments)}`);
+    // Show the exact file change before the user approves it.
+    const preview = await previewFromToolCall(workspace, call);
+    if (preview) {
+      if (preview.ok) {
+        line(truncateDiff(preview.value.preview.diff, 120));
+        line(
+          `${preview.value.path}: +${preview.value.preview.additions} -${preview.value.preview.deletions}`,
+        );
+      } else {
+        line(`Preview unavailable: ${preview.error.message}`);
+      }
+    } else {
+      line(`Arguments: ${JSON.stringify(call.arguments)}`);
+    }
     const answer = (await reader.question("Allow? [y/N] ")).trim().toLowerCase();
     return answer === "y" || answer === "yes" ? "allow" : "deny";
   };
+}
+
+async function runTestsCommand(
+  options: ResolvedOptions,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const commands = await detectTestCommands(options.workspace);
+  if (commands.length === 0) {
+    line("No test commands were found in this project.");
+    return 0;
+  }
+  const requested = parsed.positionals[0];
+  if (!parsed.run) {
+    line(`Workspace: ${options.workspace}`);
+    for (const command of commands) {
+      line(`  ${command.name.padEnd(10)} ${command.command.padEnd(24)} ${command.reason}`);
+    }
+    line("");
+    line("Run one with: kia tests [name] --run [--yes] [--timeout ms]");
+    return 0;
+  }
+  if (requested && !commands.some((c) => c.name === requested)) {
+    line(
+      `Unknown test command: ${requested}. Available: ${commands.map((c) => c.name).join(", ")}`,
+    );
+    return 2;
+  }
+  const engine = new PermissionEngine({ workspace: options.workspace, mode: options.mode });
+  const base = {
+    engine,
+    ...(requested ? { name: requested } : {}),
+    ...(parsed.timeoutMs !== undefined ? { timeoutMs: parsed.timeoutMs } : {}),
+  };
+  let outcome = await requestTestRun(options.workspace, { ...base, approved: false });
+  if (outcome.status === "needs_permission") {
+    let approved = parsed.yes === true;
+    if (!approved && process.stdin.isTTY) {
+      const reader = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const answer = (
+          await reader.question(`Run \`${outcome.command.command}\`? ${outcome.reason} [y/N] `)
+        )
+          .trim()
+          .toLowerCase();
+        approved = answer === "y" || answer === "yes";
+      } finally {
+        reader.close();
+      }
+    }
+    if (!approved) {
+      line(`${outcome.reason} Run with --yes to confirm without a prompt.`);
+      return 2;
+    }
+    outcome = await requestTestRun(options.workspace, { ...base, approved: true });
+  }
+  if (outcome.status === "needs_permission") {
+    line(outcome.reason);
+    return 1;
+  }
+  if (outcome.status === "denied") {
+    line(`Denied: ${outcome.reason}`);
+    return 1;
+  }
+  if (outcome.status === "no_tests" || outcome.status === "error") {
+    line(outcome.message);
+    return 1;
+  }
+  const result = outcome.results[0];
+  if (!result) return 1;
+  const counts: string[] = [];
+  if (result.summary.passed !== undefined) counts.push(`${result.summary.passed} passed`);
+  if (result.summary.failed !== undefined) counts.push(`${result.summary.failed} failed`);
+  line(
+    `[${result.ok ? "passed" : result.timedOut ? "timed out" : "failed"}] ${result.command.command} (${result.durationMs} ms)`,
+  );
+  if (counts.length > 0) line(`Summary: ${counts.join(", ")}`);
+  if (result.output.length > 0) {
+    const cut =
+      result.output.length > 4000
+        ? `${result.output.slice(-4000)}\n[earlier output cut]`
+        : result.output;
+    line(cut);
+  }
+  return outcome.status === "ok" ? 0 : 1;
+}
+
+async function runGitCommand(
+  options: ResolvedOptions,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const gw = new GitWorkspace(options.workspace);
+  const sub = parsed.positionals[0] ?? "status";
+  if (sub === "status" || sub === "suggest") {
+    const status = await gw.status();
+    if (!status.ok) {
+      line(`Error: ${status.error}`);
+      return 1;
+    }
+    if (sub === "suggest") {
+      if (status.value.clean) {
+        line("Nothing to commit.");
+        return 0;
+      }
+      line(suggestCommitMessage(status.value.entries));
+      return 0;
+    }
+    line(`Branch: ${status.value.branch}`);
+    if (status.value.clean) {
+      line("Working tree is clean.");
+      return 0;
+    }
+    for (const entry of status.value.entries) {
+      line(`${entry.index}${entry.worktree} ${entry.path}`);
+    }
+    line("");
+    line(`Suggested message: ${suggestCommitMessage(status.value.entries)}`);
+    return 0;
+  }
+  if (sub === "branch") {
+    const name = parsed.positionals[1];
+    if (!name) {
+      const branches = await gw.branches();
+      if (!branches.ok) {
+        line(`Error: ${branches.error}`);
+        return 1;
+      }
+      const current = await gw.currentBranch();
+      for (const branch of branches.value) {
+        line(`${branch === (current.ok ? current.value : "") ? "*" : " "} ${branch}`);
+      }
+      return 0;
+    }
+    const created = await gw.createBranch(name);
+    if (!created.ok) {
+      line(`Error: ${created.error}`);
+      return 1;
+    }
+    line(`Created and switched to branch: ${created.value}`);
+    return 0;
+  }
+  if (sub === "switch") {
+    const name = parsed.positionals[1];
+    if (!name) {
+      line("Usage: kia git switch <branch>");
+      return 2;
+    }
+    const switched = await gw.switchBranch(name);
+    if (!switched.ok) {
+      line(`Error: ${switched.error}`);
+      return 1;
+    }
+    line(`Switched to branch: ${switched.value}`);
+    return 0;
+  }
+  if (sub === "commit") {
+    const message = parsed.message ?? parsed.positionals.slice(1).join(" ").trim();
+    if (!message) {
+      const status = await gw.status();
+      if (status.ok && !status.value.clean) {
+        line(`Suggested message: ${suggestCommitMessage(status.value.entries)}`);
+      }
+      line('Use: kia git commit -m "your message"');
+      return 2;
+    }
+    const result = await gw.commit(message);
+    if (!result.ok) {
+      line(`Error: ${result.error}`);
+      return 1;
+    }
+    line(`Committed ${result.value.hash}: ${result.value.message}`);
+    line(`Files: ${result.value.files.join(", ")}`);
+    line("Nothing was pushed. Push yourself when ready.");
+    return 0;
+  }
+  line("Usage: kia git [status|suggest|branch [name]|switch <name>|commit -m <message>]");
+  return 2;
 }
 
 async function runChat(
@@ -383,7 +588,8 @@ async function runChat(
       mode: options.mode,
       model: options.model,
       ...(options.session ? { sessionId: options.session } : {}),
-      permissionGate: makeGate(reader),
+      permissionGate: makeGate(reader, options.workspace),
+      extraTools: CODING_TOOLS,
     });
     line(`Kia.AI ${VERSION} · model: ${runner.currentModel} · mode: ${runner.currentMode}`);
     line(`Workspace: ${options.workspace}`);
@@ -410,7 +616,8 @@ async function runChat(
           workspace: options.workspace,
           mode: runner.currentMode,
           model: runner.currentModel,
-          permissionGate: makeGate(reader),
+          permissionGate: makeGate(reader, options.workspace),
+          extraTools: CODING_TOOLS,
         });
         line(`New session: ${runner.sessionId}`);
         continue;
@@ -466,7 +673,8 @@ async function runAsk(
       mode: options.mode,
       model: options.model,
       ...(options.session ? { sessionId: options.session } : {}),
-      permissionGate: makeGate(reader),
+      permissionGate: makeGate(reader, options.workspace),
+      extraTools: CODING_TOOLS,
     });
     const result = await printAnswer(runner, task);
     return result ? 0 : 1;
