@@ -17,7 +17,8 @@ The project uses [Semantic Versioning](https://semver.org/).
 - Phase report `docs/phases/MEMORY-EXTRACTION.md`.
 - Local macOS mirror: `scripts/mirror.sh` and `bun run mirror` keep a bare
   copy of `origin` at `~/.kia/mirror/Kia.AI.git`. A user LaunchAgent
-  `com.kiadot.kia-mirror` runs it every 300 seconds and at login.
+  `com.kiadot.kia-mirror` runs it every 300 seconds and at login, always from
+  the mirror's `main` branch (no installed copy to go stale).
 - `@kia/coding`: unified diff preview, all-or-nothing file changes that need
   explicit approval and fail on conflict, project test command detection and
   runs with output summaries, and git status, branch, and commit helpers

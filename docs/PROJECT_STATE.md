@@ -80,9 +80,12 @@ Never commit `node_modules`, `dist`, databases, or `.env` files.
   `~/.kia/mirror.log`.
 - `bun run mirror` runs the script by hand.
 - A user LaunchAgent `com.kiadot.kia-mirror`
-  (`~/Library/LaunchAgents/com.kiadot.kia-mirror.plist`) runs the installed
-  copy `~/.kia/mirror/mirror.sh` every 300 seconds and at login. Check it with
-  `launchctl list | grep kia-mirror`. Remove it with
+  (`~/Library/LaunchAgents/com.kiadot.kia-mirror.plist`) runs every 300
+  seconds and at login. It first updates the mirror, then runs the current
+  `scripts/mirror.sh` from the mirror's `main` branch with
+  `KIA_MIRROR_SKIP_FETCH=1`. There is no installed copy of the script: a
+  change to `scripts/mirror.sh` on `main` is used on the next run. Check it
+  with `launchctl list | grep kia-mirror`. Remove it with
   `launchctl bootout gui/$(id -u)/com.kiadot.kia-mirror`.
 - The mirror is read-only for the workflow: Kia.AI pushes only to `origin`.
   It updates from GitHub within five minutes after a push.
