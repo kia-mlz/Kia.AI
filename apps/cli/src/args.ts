@@ -13,6 +13,7 @@ export const CLI_COMMANDS = [
   "media",
   "engine",
   "learn",
+  "train",
   "backup",
   "restore",
   "tests",
@@ -49,6 +50,28 @@ export interface ParsedArgs {
   timeoutMs?: number;
   /** Learning daemon interval in seconds (`kia learn daemon --interval 300`). */
   interval?: number;
+  /** MLX fine-tune base model (`kia train start --base`). */
+  base?: string;
+  /** MLX LoRA training iterations (`kia train start --iters`). */
+  iters?: number;
+  /** MLX LoRA batch size (`kia train start --batch-size`). */
+  batchSize?: number;
+  /** Number of layers to adapt (`kia train start --num-layers`). */
+  numLayers?: number;
+  /** Dataset format for MLX (`kia train prepare --format chat|text`). */
+  datasetFormat?: "chat" | "text";
+  /** GGUF precision after fusing (`kia train fuse --precision`). */
+  precision?: "f16" | "q4_k_m" | "q8_0";
+  /** Fine-tune run name (`kia train prepare --name`). */
+  name?: string;
+  /** Mask the prompt tokens during LoRA training. */
+  maskPrompt?: boolean;
+  /** Resume from an existing adapter file. */
+  resume?: boolean;
+  /** Copy the fine-tuned GGUF into the models folder. */
+  install?: boolean;
+  /** Skip GGUF conversion or GGUF tool setup. */
+  noGguf?: boolean;
   profile?: ResourceProfile;
   /** Memory category for `kia memory add|list|search`. */
   category?: MemoryCategory;
@@ -101,6 +124,22 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       parsed.semantic = true;
       continue;
     }
+    if (flag === "mask-prompt") {
+      parsed.maskPrompt = true;
+      continue;
+    }
+    if (flag === "resume") {
+      parsed.resume = true;
+      continue;
+    }
+    if (flag === "install") {
+      parsed.install = true;
+      continue;
+    }
+    if (flag === "no-gguf") {
+      parsed.noGguf = true;
+      continue;
+    }
     const value = inline ?? args.shift();
     switch (flag) {
       case "message":
@@ -123,6 +162,54 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         parsed.interval = Math.floor(number);
         break;
       }
+      case "base":
+        if (!value || value.trim().length === 0) {
+          return { ...parsed, error: "--base needs a model name." };
+        }
+        parsed.base = value.trim();
+        break;
+      case "iters": {
+        const number = Number(value);
+        if (!value || !Number.isInteger(number) || number < 1 || number > 100_000) {
+          return { ...parsed, error: "--iters must be a whole number between 1 and 100000." };
+        }
+        parsed.iters = number;
+        break;
+      }
+      case "batch-size": {
+        const number = Number(value);
+        if (!value || !Number.isInteger(number) || number < 1 || number > 64) {
+          return { ...parsed, error: "--batch-size must be a whole number between 1 and 64." };
+        }
+        parsed.batchSize = number;
+        break;
+      }
+      case "num-layers": {
+        const number = Number(value);
+        if (!value || !Number.isInteger(number) || number < 1 || number > 128) {
+          return { ...parsed, error: "--num-layers must be a whole number between 1 and 128." };
+        }
+        parsed.numLayers = number;
+        break;
+      }
+      case "format":
+        if (value !== "chat" && value !== "text") {
+          return { ...parsed, error: "--format must be chat or text." };
+        }
+        parsed.datasetFormat = value;
+        break;
+      case "precision":
+        if (value !== "f16" && value !== "q4_k_m" && value !== "q8_0") {
+          return { ...parsed, error: "--precision must be f16, q4_k_m, or q8_0." };
+        }
+        parsed.precision = value;
+        break;
+      case "name":
+        if (!value || value.trim().length === 0) {
+          return { ...parsed, error: "--name needs a value." };
+        }
+        parsed.name = value.trim();
+        break;
       case "model":
         if (!value) return { ...parsed, error: "--model needs a value." };
         parsed.model = value;
@@ -252,6 +339,17 @@ Usage:
   kia learn daemon [--interval s]
                                 Run the learning loop on a timer until stopped
   kia learn status              Show knowledge counts and recent learning runs
+  kia train status              Show whether the optional MLX fine-tune tools are ready
+  kia train setup [--yes] [--no-gguf]
+                                Install MLX + mlx-lm in a private env (and GGUF tools)
+  kia train prepare <file.jsonl> [--format chat|text] [--name <name>]
+                                Turn kia learn export output into MLX dataset files
+  kia train start <file.jsonl|run-id> [--yes] [--base <hf-repo>] [--iters <n>]
+       [--batch-size <n>] [--num-layers <n>] [--mask-prompt] [--resume]
+                                Train a LoRA adapter with MLX (downloads the base model)
+  kia train list                List fine-tune runs
+  kia train fuse <run-id> [--no-gguf] [--precision f16|q4_k_m|q8_0] [--install]
+                                Merge the adapter into the base model and export GGUF
   kia backup                    Write a backup of the database
   kia restore <file>            Restore the database from a backup
   kia tests [name] [options]    List project test commands; --run executes one
@@ -279,6 +377,17 @@ Options:
                        (default: setting "memory.embeddingModel", else nomic-embed-text)
   --keep-alive <value> How long a loaded model stays in memory (default 5m; Ollama only)
   --interval <seconds> Learning daemon cycle in seconds (default: setting, else 3600)
+  --base <model>       Base model for MLX fine-tuning (HF repo, local path, or qwen2.5-3b-instruct)
+  --iters <n>          LoRA training iterations (default 200)
+  --batch-size <n>     LoRA batch size (default 1)
+  --num-layers <n>     Layers to adapt (default 8)
+  --format <name>      Dataset format for MLX: chat | text (default chat)
+  --precision <name>   GGUF precision for fused weights: f16 | q4_k_m | q8_0 (default q4_k_m)
+  --name <name>        Name for a fine-tune run
+  --mask-prompt        Train only on the assistant answer tokens
+  --resume             Resume LoRA training from the saved adapter
+  --install            Copy the fine-tuned GGUF into Kia's models folder
+  --no-gguf            Skip GGUF tools or GGUF output
   --backend <name>     Media backend: none | fake (default: setting "media.backend", else none)
 
 Chat commands:

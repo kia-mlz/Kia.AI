@@ -14,8 +14,9 @@ data, secrets are skipped, and nothing is sent to a third-party service.
 - Kia grows its **knowledge** automatically: ingest → chunk → embed → recall
   into the system prompt. The model weights do not change by themselves.
 - `kia learn export` writes JSONL (knowledge chunks and chat question/answer
-  pairs) for optional fine-tuning with an external trainer. Automatic weight
-  fine-tuning is **not** implemented.
+  pairs). Weights are never changed automatically, but an optional manual MLX
+  fine-tuning path can turn that export into real weight updates and install
+  the fine-tuned model (see [MLX-FINETUNE.md](MLX-FINETUNE.md), `kia train`).
 - "All of GitHub" is not crawled automatically. Each source is a chosen
   repository (`owner/repo`), web page, project folder, or note. Fetching a
   network source asks for confirmation (`--yes` in scripts). GitHub's public

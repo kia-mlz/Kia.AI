@@ -1,0 +1,17 @@
+{
+  "name": "@kia/training",
+  "version": "0.1.0",
+  "description": "Optional Apple Silicon MLX fine-tuning path for Kia.AI: convert kia learn export JSONL into MLX datasets, train LoRA adapters, and fuse them into GGUF weights.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kia/engine": "workspace:*",
+    "@kia/shared": "workspace:*"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  }
+}

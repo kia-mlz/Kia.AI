@@ -95,6 +95,7 @@ import {
   SqliteAuditLog,
 } from "@kia/storage";
 import type { KiaTool } from "@kia/tools";
+import { resolveBaseModel, Trainer } from "@kia/training";
 import { HELP_TEXT, parseArgs } from "./args.ts";
 import { ChatRunner } from "./runner.ts";
 
@@ -196,6 +197,8 @@ async function main(argv: string[]): Promise<number> {
         return await runEngineCommand(settings, home, parsed);
       case "learn":
         return await runLearnCommand(database, options, parsed, provider);
+      case "train":
+        return await runTrainCommand(home, options.workspace, parsed);
       case "sessions":
         return runSessions(database);
       case "memory":
@@ -536,7 +539,7 @@ async function runNativeModels(
     line(`Usage: kia models ${sub} <model>`);
     return 2;
   }
-  if (!findModelSpec(name)) {
+  if (!findModelSpec(name) && !manager.findInstalled(name)) {
     line(`Unknown engine model: ${name}. Run \`kia models\` to see available models.`);
     return 2;
   }
@@ -625,6 +628,183 @@ async function runEngineCommand(
   }
   line("Usage: kia engine [status|install|list|pull <model>|remove <model>]");
   return 2;
+}
+
+async function runTrainCommand(
+  home: string,
+  workspace: string,
+  parsed: ReturnType<typeof parseArgs>,
+): Promise<number> {
+  const trainer = new Trainer({ home });
+  const sub = parsed.positionals[0] ?? "status";
+
+  if (sub === "status") {
+    const status = await trainer.status();
+    line(
+      `Platform: ${process.platform} ${process.arch}${status.platformSupported ? " (supported)" : " (MLX needs macOS on Apple Silicon)"}`,
+    );
+    line(`Trainer environment: ${trainer.paths.venvDir}${status.venv ? "" : " (missing)"}`);
+    line(`uv: ${status.uv ?? "not found"}  python3: ${status.python3 ?? "not found"}`);
+    line(`mlx-lm: ${status.mlxLmVersion ?? "not installed"}`);
+    line(`GGUF tools: ${status.ggufTools ? "ready" : "not installed"}`);
+    line(`Runs folder: ${status.trainingDir}`);
+    if (!status.ready) {
+      line("Install the optional trainer with: kia train setup --yes");
+    }
+    return status.ready ? 0 : 1;
+  }
+
+  if (sub === "setup") {
+    const agreed = await confirmAction(
+      "Install the MLX fine-tune tools into ~/.kia/trainer? This downloads mlx-lm and its Python packages (plus llama.cpp server source for GGUF conversion unless --no-gguf) from the internet.",
+      parsed.yes,
+    );
+    if (!agreed) {
+      line("Install the trainer? Run with --yes to confirm without a prompt.");
+      return 2;
+    }
+    const result = await trainer.setup({
+      confirmed: true,
+      ...(parsed.noGguf ? { withGguf: false } : {}),
+      onOutput: line,
+    });
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    for (const warning of result.warnings) line(`Warning: ${warning}`);
+    line(`Trainer ready: mlx-lm ${result.status.mlxLmVersion ?? "unknown"}`);
+    line(`GGUF tools: ${result.status.ggufTools ? "ready" : "not installed"}`);
+    line(`Environment: ${trainer.paths.venvDir}`);
+    return 0;
+  }
+
+  if (sub === "prepare") {
+    const target = parsed.positionals[1];
+    if (!target) {
+      line("Usage: kia train prepare <file.jsonl> [--format chat|text] [--name <name>]");
+      return 2;
+    }
+    const file = resolve(workspace, target);
+    const result = trainer.prepare(file, {
+      ...(parsed.datasetFormat ? { format: parsed.datasetFormat } : {}),
+      ...(parsed.name ? { name: parsed.name } : {}),
+    });
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    const { run } = result;
+    line(
+      `Prepared run ${run.id} (${run.format}): ${run.rows.train} train, ${run.rows.valid} valid, ${run.rows.skipped} skipped.`,
+    );
+    line(`Data folder: ${run.dataDir}`);
+    line(`Train it with: kia train start ${run.id} --yes`);
+    return 0;
+  }
+
+  if (sub === "list") {
+    const runs = trainer.list();
+    if (runs.length === 0) {
+      line("No fine-tune runs. Export data with: kia learn export data.jsonl");
+      return 0;
+    }
+    for (const run of runs) {
+      line(
+        `${run.id}  [${run.status}]  ${run.rows.train}/${run.rows.valid} rows  base=${run.baseModel}  iters=${run.iters}  ${run.modelId ? `model=${run.modelId}` : ""}`,
+      );
+    }
+    return 0;
+  }
+
+  if (sub === "start") {
+    const target = parsed.positionals[1];
+    if (!target) {
+      line(
+        "Usage: kia train start <export.jsonl|run-id> [--yes] [--base <hf-repo>] [--iters n] [--batch-size n] [--num-layers n] [--mask-prompt] [--resume]",
+      );
+      return 2;
+    }
+    const candidate = resolve(workspace, target);
+    const looksLikeFile = target.toLowerCase().endsWith(".jsonl");
+    if (looksLikeFile && !resolveSafe(candidate)) {
+      line(`Error: file not found: ${candidate}`);
+      return 1;
+    }
+    const isExportFile = looksLikeFile || resolveSafe(candidate);
+    const label = isExportFile ? candidate : target;
+    const agreed = await confirmAction(
+      `Train a LoRA adapter on ${label}? MLX may download the base model (${resolveBaseModel(parsed.base)}) from Hugging Face on first use.`,
+      parsed.yes,
+    );
+    if (!agreed) {
+      line("Training needs confirmation because it can download the base model. Run with --yes.");
+      return 2;
+    }
+    const result = await trainer.start({
+      ...(isExportFile ? { exportFile: candidate } : { runId: target }),
+      ...(parsed.datasetFormat ? { format: parsed.datasetFormat } : {}),
+      ...(parsed.name ? { name: parsed.name } : {}),
+      ...(parsed.base ? { base: parsed.base } : {}),
+      ...(parsed.iters !== undefined ? { iters: parsed.iters } : {}),
+      ...(parsed.batchSize !== undefined ? { batchSize: parsed.batchSize } : {}),
+      ...(parsed.numLayers !== undefined ? { numLayers: parsed.numLayers } : {}),
+      ...(parsed.maskPrompt !== undefined ? { maskPrompt: parsed.maskPrompt } : {}),
+      ...(parsed.resume !== undefined ? { resume: parsed.resume } : {}),
+      onOutput: line,
+    });
+    if (!result.ok) {
+      line(`Error: ${result.error?.message ?? "Training failed."}`);
+      line(result.error?.recovery ?? "");
+      if (result.runId) line(`Run: ${result.runId}`);
+      return 1;
+    }
+    line(`Trained adapter ${result.runId} (${result.run?.iters ?? 0} iterations).`);
+    line(`Fuse and export with: kia train fuse ${result.runId} --install`);
+    return 0;
+  }
+
+  if (sub === "fuse") {
+    const runId = parsed.positionals[1];
+    if (!runId) {
+      line("Usage: kia train fuse <run-id> [--no-gguf] [--precision f16|q4_k_m|q8_0] [--install]");
+      return 2;
+    }
+    const result = await trainer.fuse(runId, {
+      ...(parsed.noGguf ? { gguf: false } : {}),
+      ...(parsed.precision ? { precision: parsed.precision } : {}),
+      ...(parsed.install !== undefined ? { install: parsed.install } : {}),
+      onOutput: line,
+    });
+    if (!result.ok) {
+      line(`Error: ${result.error.message}`);
+      line(result.error.recovery);
+      return 1;
+    }
+    line(`Fused model folder: ${result.fusedDir}`);
+    if (result.ggufPath) line(`GGUF file: ${result.ggufPath}`);
+    if (result.modelId) {
+      line(`Installed model id: ${result.modelId}`);
+      line(`Use it with: kia chat --model ${result.modelId}`);
+    }
+    return 0;
+  }
+
+  line(
+    "Usage: kia train [status|setup [--yes]|prepare <file.jsonl>|start <file.jsonl|run-id>|list|fuse <run-id>]",
+  );
+  return 2;
+}
+
+function resolveSafe(path: string): boolean {
+  try {
+    accessSync(path, constants.F_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function printKnowledgeHit(hit: KnowledgeHit): void {

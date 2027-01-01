@@ -165,6 +165,14 @@
         "@kia/shared": "workspace:*",
       },
     },
+    "packages/training": {
+      "name": "@kia/training",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kia/engine": "workspace:*",
+        "@kia/shared": "workspace:*",
+      },
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.20", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.20", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="],
@@ -318,6 +326,8 @@
     "@kia/storage": ["@kia/storage@workspace:packages/storage"],
 
     "@kia/tools": ["@kia/tools@workspace:packages/tools"],
+
+    "@kia/training": ["@kia/training@workspace:packages/training"],
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.0-rc.3", "", {}, "sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q=="],
 

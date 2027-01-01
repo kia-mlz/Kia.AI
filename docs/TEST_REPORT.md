@@ -93,12 +93,13 @@ Test files:
 
 ## Not tested (blocked or out of scope)
 
-| Area                                          | Status                                                                    | Reason                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Real Ollama inference (`kia chat`, `kia ask`) | Not tested                                                                | Ollama is not installed; native engine tested instead |
-| Tauri desktop build                           | Blocked                                                                   | Rust not installed                                    |
-| Desktop UI with a real model                  | Not tested                                                                | API tested; browser chat not re-run with 0.5B         |
-| Brand Book visual match                       | Blocked                                                                   | Brand Book delivered at 256 × 1600                    |
-| GitHub Actions CI on GitHub                   | Not tested                                                                | Pushed from a worktree; no run result read yet        |
-| Automatic weight fine-tuning                  | Not built                                                                 | Learning grows knowledge and exports JSONL            |
-| Engine runtime/model download via CLI         | Unit-tested manager; real runtime and models were pre-fetched for the run |
+| Area                                          | Status                                                                     | Reason                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Real Ollama inference (`kia chat`, `kia ask`) | Not tested                                                                 | Ollama is not installed; native engine tested instead                     |
+| Tauri desktop build                           | Blocked                                                                    | Rust not installed                                                        |
+| Desktop UI with a real model                  | Not tested                                                                 | API tested; browser chat not re-run with 0.5B                             |
+| Brand Book visual match                       | Blocked                                                                    | Brand Book delivered at 256 × 1600                                        |
+| GitHub Actions CI on GitHub                   | Not tested                                                                 | Pushed from a worktree; no run result read yet                            |
+| Optional MLX fine-tuning (`kia train`)        | Implemented; unit-tested with fake trainer, real MLX run not verified here | Turns `kia learn export` JSONL into a LoRA adapter, fused model, and GGUF |
+| Automatic weight fine-tuning                  | Not built                                                                  | Learning grows knowledge and exports JSONL                                |
+| Engine runtime/model download via CLI         | Unit-tested manager; real runtime and models were pre-fetched for the run  |

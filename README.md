@@ -9,7 +9,8 @@ own computer with local open-weight models. No paid API and no account are neede
 > workspace tools with permission modes, SQLite history, memory records,
 > local embeddings, and continuous learning from project folders, GitHub
 > repositories, and web pages (recall into chat, automatic loop, JSONL
-> export). A KiaDot desktop UI (React + Vite) and a local API server live in
+> export), plus an optional manual MLX fine-tuning path (`kia train`) that
+> turns that export into real weight updates. A KiaDot desktop UI (React + Vite) and a local API server live in
 > `apps/desktop`. See [docs/ROADMAP.md](docs/ROADMAP.md) and
 > [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md).
 
@@ -35,6 +36,7 @@ own computer with local open-weight models. No paid API and no account are neede
 | Built-in local LLM engine (llama.cpp runtime, GGUF models)      | Implemented (`kia engine`, no Ollama needed)                 |
 | Model providers (native, Ollama optional, fake)                 | Implemented                                                  |
 | Continuous learning (project/GitHub/web knowledge, recall loop) | Implemented (`kia learn`; weights not auto-trained)          |
+| Optional MLX fine-tuning (`kia train`, Apple Silicon)           | Implemented (manual; `docs/phases/MLX-FINETUNE.md`)          |
 | Model manager (fit report, consent pull, remove)                | Implemented                                                  |
 | Agent runtime with a tool loop                                  | Implemented                                                  |
 | File, search, shell, git tools with permissions                 | Implemented                                                  |
@@ -71,6 +73,12 @@ bun apps/cli/src/main.ts learn add project .
 bun apps/cli/src/main.ts learn sync --yes
 bun apps/cli/src/main.ts learn auto on
 bun apps/cli/src/main.ts learn daemon
+
+# Optional fine-tuning on Apple Silicon (manual, large downloads)
+bun apps/cli/src/main.ts learn export data.jsonl
+bun apps/cli/src/main.ts train setup --yes
+bun apps/cli/src/main.ts train start data.jsonl --yes --iters 300
+bun apps/cli/src/main.ts train fuse <run-id> --install
 ```
 
 See [apps/cli/README.md](apps/cli/README.md) for all commands.

@@ -20,7 +20,10 @@ The built-in native engine is now implemented (`@kia/engine`: llama.cpp runtime
 plus GGUF models, default provider, no Ollama needed), and the continuous
 learning loop is implemented (`@kia/learning`: project/GitHub/web sources,
 chunks, embeddings, recall into chat, training data export, auto loop).
-Next: weight fine-tuning, rest of Phase 5, and Phase 10 proposals.
+Optional manual MLX fine-tuning is implemented (`@kia/training`, `kia train`:
+setup, prepare, LoRA train, fuse, GGUF export, install) and custom GGUFs in the
+models folder are selectable local models.
+Next: rest of Phase 5 and Phase 10 proposals/rollback; automatic scheduled training.
 
 ## Completed
 
@@ -104,7 +107,9 @@ Compatibility note: `Not tested` below still applies to real model runs.
 - Real Ollama was not tested; the default native engine is tested end to end
   with a real local model. The 3B model was not downloaded here (only 0.5B).
 - Model weights are not fine-tuned automatically: learning grows the local
-  knowledge base and exports training data (`kia learn export`).
+  knowledge base and exports training data (`kia learn export`). Fine-tuning
+  is an optional manual MLX path (`kia train`, Apple Silicon only); real MLX
+  training is not verified in this workspace's automated tests.
 - The Brand Book arrived as a 256 × 1600 image. Colors are sampled from it;
   text rules and the exact logo shape are not readable.
 - The Tauri desktop shell needs Rust and is not built yet. The UI runs as a

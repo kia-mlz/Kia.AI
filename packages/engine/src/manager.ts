@@ -104,6 +104,31 @@ export interface EngineStatus {
   totalMemoryBytes?: number;
 }
 
+/**
+ * Turn a `.gguf` file name into a model spec. Catalog files keep their pinned
+ * spec. Other GGUF files in the models folder are local fine-tuned or custom
+ * models; their id is the file name without the `.gguf` suffix.
+ */
+function modelSpecForFile(name: string, sizeBytes: number): EngineModelSpec | undefined {
+  const catalog = ENGINE_MODELS.find((item) => item.fileName === name);
+  if (catalog) return catalog;
+  if (!name.toLowerCase().endsWith(".gguf")) return undefined;
+  const id = name.slice(0, -5);
+  if (id.length === 0) return undefined;
+  return {
+    id,
+    fileName: name,
+    url: "",
+    sizeBytes,
+    family: "custom",
+    parameterSize: "custom",
+    quantization: "custom",
+    contextWindow: 32768,
+    supportsTools: true,
+    supportsEmbedding: false,
+  };
+}
+
 export interface EngineManagerOptions {
   home?: string;
   fetch?: typeof fetch;
@@ -149,11 +174,11 @@ export class EngineManager {
     const out: InstalledModel[] = [];
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".gguf")) continue;
-      const spec = ENGINE_MODELS.find((item) => item.fileName === name);
-      if (!spec) continue;
       const path = join(dir, name);
       const info = statSync(path);
       if (!info.isFile() || info.size === 0) continue;
+      const spec = modelSpecForFile(name, info.size);
+      if (!spec) continue;
       out.push({ spec, path, sizeBytes: info.size });
     }
     return out;
@@ -165,8 +190,9 @@ export class EngineManager {
 
   findInstalled(id: string): InstalledModel | undefined {
     const spec = findModelSpec(id);
-    if (!spec) return undefined;
-    return this.installedModels().find((item) => item.spec.id === spec.id);
+    const installed = this.installedModels();
+    if (spec) return installed.find((item) => item.spec.id === spec.id);
+    return installed.find((item) => item.spec.id === id || item.spec.fileName === id);
   }
 
   async status(): Promise<EngineStatus> {
@@ -328,21 +354,22 @@ export class EngineManager {
     options: { confirmed: boolean },
   ): Promise<{ ok: true; model: string } | { ok: false; error: EngineError }> {
     const spec = findModelSpec(id);
-    if (!spec) {
+    const installed = spec ? this.findInstalled(spec.id) : this.findInstalled(id);
+    if (!spec && !installed) {
       return { ok: false, error: new EngineError("unknown_model", `Unknown engine model: ${id}`) };
     }
+    const modelId = installed?.spec.id ?? spec?.id ?? id;
     if (options.confirmed !== true) {
       return {
         ok: false,
-        error: new EngineError("consent_required", `Removing ${spec.id} needs your approval.`),
+        error: new EngineError("consent_required", `Removing ${modelId} needs your approval.`),
       };
     }
-    const installed = this.findInstalled(spec.id);
     if (!installed) {
-      return { ok: false, error: new EngineError("not_installed", `${spec.id} is not installed.`) };
+      return { ok: false, error: new EngineError("not_installed", `${modelId} is not installed.`) };
     }
     rmSync(installed.path, { force: true });
-    return { ok: true, model: spec.id };
+    return { ok: true, model: modelId };
   }
 
   private async download(

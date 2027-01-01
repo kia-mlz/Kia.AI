@@ -30,7 +30,8 @@ Updated: 2027-01-01
 ## Next
 
 - [ ] Phase 5 (rest): Tauri shell (needs Rust), token streaming in the UI, tool approval dialog, model download UI
-- [ ] Automatic weight fine-tuning from the exported dataset (needs a local trainer such as MLX)
+- [x] Optional manual MLX fine-tuning from the exported dataset (`kia train`, `phases/MLX-FINETUNE.md`)
+- [ ] Automatic scheduled weight fine-tuning (still manual only)
 - [ ] Phase 10: evolution — trajectories, skill and prompt proposals, checks, rollback, human approval
 
 ## Blocked

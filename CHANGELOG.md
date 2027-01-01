@@ -9,6 +9,14 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@kia/training` + `kia train`: optional manual MLX fine-tuning on Apple
+  Silicon (`train status|setup|prepare|start|list|fuse`). Turns `kia learn
+  export` JSONL into MLX chat/text `train.jsonl`/`valid.jsonl`, installs
+  `mlx-lm[train]` in a private `~/.kia/trainer/venv` (and optional llama.cpp
+  GGUF tools) after consent, trains a LoRA adapter, fuses it, converts to
+  GGUF (`f16`/`q8_0`/`q4_k_m`), and can install the result into
+  `~/.kia/models`. `@kia/engine` now lists any custom GGUF in the models
+  folder as a selectable local model (`docs/phases/MLX-FINETUNE.md`).
 - `@kia/engine`: built-in local LLM runtime. Curated GGUF model catalog
   (Qwen2.5 3B/1.5B/0.5B Instruct, Nomic Embed Text v1.5), `EngineManager`
   (consent-gated llama.cpp runtime and model downloads, fit and disk checks,
