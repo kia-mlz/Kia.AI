@@ -173,6 +173,12 @@ databases, model weights, datasets, or `.env` files.
   section). Local `bun run check` passed (274 tests); real HTTP smoke of key
   create, use, and revoke passed. The account card was not viewed in a
   browser.
+- `5ebaa46b55bbc7915584b38449d78eef3ea603e0` — pushed and verified. CI:
+  `check` success, `deploy` success, `audit` success. Email link pages
+  (`/verify-email`, `/reset-password`) and desktop resend/forgot actions.
+  Local `bun run check` passed (280 tests); real HTTP smoke of the pages,
+  forms, and security headers passed. The account card was not viewed in a
+  browser.
 
 ## GitHub Pages and Deployments
 
