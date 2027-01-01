@@ -39,6 +39,7 @@ The echo backend answers inside `[dev-echo]` and says that no model is running.
 | `KIA_CLOUD_BACKEND`             | `dev-echo`               | `dev-echo` or `native` (local llama.cpp engine)                                     |
 | `KIA_CLOUD_RPM`                 | `60`                     | Requests per tenant per minute                                                      |
 | `KIA_CLOUD_MONTHLY_TOKEN_QUOTA` | none                     | Monthly token quota per tenant                                                      |
+| `KIA_CLOUD_PUBLIC_URL`          | `http://127.0.0.1:8790`  | Base URL in email links (verification, password reset)                              |
 
 ## Endpoints
 
@@ -54,6 +55,10 @@ The echo backend answers inside `[dev-echo]` and says that no model is running.
 | `GET /v1/auth/me`               | yes  | Tenant, user, session or key behind the token                                                                   |
 | `GET /v1/auth/sessions`         | yes  | Device sessions of the signed-in user (`current` marks this one)                                                |
 | `DELETE /v1/auth/sessions/<id>` | yes  | Revoke one device session of the signed-in user                                                                 |
+| `POST /v1/auth/verify/request`  | no   | `{ email }` sends a verification link if the account exists; always `{ ok: true }`                              |
+| `POST /v1/auth/verify/confirm`  | no   | `{ token }` marks the email verified; single use                                                                |
+| `POST /v1/auth/password/forgot` | no   | `{ email }` sends a reset link if the account exists; always `{ ok: true }`                                     |
+| `POST /v1/auth/password/reset`  | no   | `{ token, password }` sets a new password and signs out every device session                                    |
 
 Bearer tokens can be: a platform key from `KIA_CLOUD_KEYS` (development), an
 account API key (`kia_...`), or a session access token (`kat_...`).
@@ -99,9 +104,27 @@ Sign-in and session rules:
 - `test/gateway.test.ts` — auth, tenancy, quotas, rate limits, SSE, embeddings,
   usage events, and a `CloudProvider` client against the gateway.
 
+## Email verification and password reset
+
+- `POST /v1/auth/verify/request` creates a 24-hour token (`kev_...`, stored
+  hashed) and sends a link to `/verify-email?token=...` under
+  `KIA_CLOUD_PUBLIC_URL`.
+- `POST /v1/auth/password/forgot` creates a 30-minute token (`krp_...`, stored
+  hashed) and sends a link to `/reset-password?token=...`. A successful reset
+  ends every device session of the account.
+- Both request endpoints answer `{ ok: true }` for known and unknown emails, so
+  they do not reveal which accounts exist. Each email address can request 3
+  links per 15 minutes (429 after that).
+- Only the newest link per account and purpose works. Links work once.
+- Delivery uses `DevMailer` (development): it prints `[dev-mail] ...` to the
+  server log and keeps the message in memory. No email leaves the machine. A
+  real email provider needs approval and credentials first.
+- Sign-in does not require a verified email in this development server.
+  `/v1/auth/me` and the login response include `emailVerified`.
+
 ## Not in this server yet
 
-- Password reset by email, email verification, two-factor sign-in.
+- Two-factor sign-in, a real email provider.
 
 - PostgreSQL, pgvector, object storage, durable queue, background workers.
 - Model registry, deployment control plane, billing.

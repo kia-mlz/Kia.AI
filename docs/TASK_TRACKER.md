@@ -52,11 +52,13 @@ Done:
 - [x] Ollama removed from code, tests, config, help, docs, site
 - [x] CLI and desktop API select cloud when `KIA_CLOUD_API_URL` is set; local engine is development fallback
 - [x] Architecture docs: `CLOUD_ARCHITECTURE.md`, `ARCHITECTURE_DECISIONS.md`, `INFERENCE_AND_MODEL_SERVING.md`, `CLOUD_COST_MODEL.md`, `SECURITY_BOUNDARIES.md`, `DATA_FLOW.md`
+- [x] Email verification and password reset (schema v7): hashed single-use tokens, 24-hour verify link, 30-minute reset link, reset ends all device sessions, 3 requests per email per 15 minutes, `DevMailer` prints links in development; `/v1/auth/verify/*` and `/v1/auth/password/*`
 
 Open (need user approval or resources):
 
 - [ ] Cloud account, region, credentials, monthly ceiling
-- [ ] Phase 1 (rest): email verification and password reset, TLS/reverse proxy, Postgres + pgvector, object store, queue, CI/CD environments
+- [ ] Email provider and credentials (verification and reset links use `DevMailer` until then)
+- [ ] Phase 1 (rest): TLS/reverse proxy, Postgres + pgvector, object store, queue, CI/CD environments
 - [ ] Phase 2: remote inference deployment, inference gateway, model registry; first real remote answer on macOS and Windows clients
 - [ ] Phase 3: cloud embeddings and hybrid retrieval with citations
 - [ ] Phase 4: GitHub App connection, repository selection, incremental indexing

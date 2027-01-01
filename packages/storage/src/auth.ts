@@ -6,6 +6,7 @@ export interface AuthUser {
   tenantId: string;
   email: string;
   createdAt: string;
+  emailVerifiedAt: string | null;
 }
 
 export interface AuthApiKeyRecord {
@@ -47,9 +48,12 @@ export interface Identity {
 
 export type CreateUserError = "invalid_email" | "weak_password" | "email_taken";
 export type IssueError = "user_not_found" | "invalid_refresh" | "invalid";
+export type OneTimeError = "invalid" | "expired" | "weak_password";
 
 export const DEFAULT_ACCESS_TTL_MS = 15 * 60_000;
 export const DEFAULT_REFRESH_TTL_MS = 30 * 24 * 60 * 60_000;
+export const DEFAULT_VERIFY_TTL_MS = 24 * 60 * 60_000;
+export const DEFAULT_RESET_TTL_MS = 30 * 60_000;
 const MIN_PASSWORD_LENGTH = 8;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -71,6 +75,7 @@ interface UserRow {
   email: string;
   password_hash: string;
   created_at: string;
+  email_verified_at: string | null;
 }
 
 interface ApiKeyRow {
@@ -94,8 +99,22 @@ interface SessionRow {
   revoked_at: string | null;
 }
 
+interface OneTimeTokenRow {
+  id: string;
+  user_id: string;
+  kind: "verify_email" | "reset_password";
+  expires_at: string;
+  used_at: string | null;
+}
+
 function toUser(row: UserRow): AuthUser {
-  return { id: row.id, tenantId: row.tenant_id, email: row.email, createdAt: row.created_at };
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    email: row.email,
+    createdAt: row.created_at,
+    emailVerifiedAt: row.email_verified_at ?? null,
+  };
 }
 
 function toSession(row: SessionRow): AuthSessionRecord {
@@ -157,7 +176,10 @@ export class AuthStore {
         "INSERT INTO auth_users (id, tenant_id, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
       )
       .run(id, tenantId, email, passwordHash, createdAt);
-    return { ok: true, user: { id, tenantId, email, createdAt } };
+    return {
+      ok: true,
+      user: { id, tenantId, email, createdAt, emailVerifiedAt: null },
+    };
   }
 
   findUserByEmail(email: string): AuthUser | undefined {
@@ -359,6 +381,154 @@ export class AuthStore {
       )
       .run(new Date().toISOString(), sessionId, userId);
     return result.changes > 0;
+  }
+
+  /**
+   * Create an email verification token. Only the hash is stored; the raw token
+   * goes into the email link. A newer token makes older pending ones unusable.
+   */
+  createEmailVerification(
+    userId: string,
+    options: { ttlMs?: number } = {},
+  ):
+    | { ok: true; token: string; expiresAt: string }
+    | { ok: false; error: "user_not_found"; message: string } {
+    const user = this.getUser(userId);
+    if (!user) return { ok: false, error: "user_not_found", message: "User not found." };
+    return {
+      ok: true,
+      ...this.issueOneTimeToken(
+        user.id,
+        "verify_email",
+        "kev_",
+        options.ttlMs ?? DEFAULT_VERIFY_TTL_MS,
+      ),
+    };
+  }
+
+  /** Mark the user's email address as verified. A token works only once. */
+  verifyEmail(
+    token: string,
+  ): { ok: true; user: AuthUser } | { ok: false; error: OneTimeError; message: string } {
+    const row = this.findOneTimeToken(token, "verify_email");
+    if (!row || row.used_at) {
+      return { ok: false, error: "invalid", message: "The verification link is not valid." };
+    }
+    const nowIso = new Date().toISOString();
+    if (row.expires_at <= nowIso) {
+      return { ok: false, error: "expired", message: "The verification link has expired." };
+    }
+    const user = this.getUser(row.user_id);
+    if (!user) {
+      return { ok: false, error: "invalid", message: "The verification link is not valid." };
+    }
+    this.database.db
+      .query("UPDATE auth_users SET email_verified_at = ? WHERE id = ?")
+      .run(nowIso, user.id);
+    this.database.db
+      .query("UPDATE auth_one_time_tokens SET used_at = ? WHERE id = ?")
+      .run(nowIso, row.id);
+    return { ok: true, user: { ...user, emailVerifiedAt: nowIso } };
+  }
+
+  /** Create a password reset token for the account with this email address. */
+  createPasswordReset(
+    email: string,
+    options: { ttlMs?: number } = {},
+  ):
+    | { ok: true; userId: string; token: string; expiresAt: string }
+    | { ok: false; error: "user_not_found"; message: string } {
+    const user = this.findUserByEmail(email);
+    if (!user) return { ok: false, error: "user_not_found", message: "User not found." };
+    return {
+      ok: true,
+      userId: user.id,
+      ...this.issueOneTimeToken(
+        user.id,
+        "reset_password",
+        "krp_",
+        options.ttlMs ?? DEFAULT_RESET_TTL_MS,
+      ),
+    };
+  }
+
+  /**
+   * Set a new password from a reset token. All device sessions of the account
+   * are revoked, so every device must sign in again.
+   */
+  async resetPassword(
+    token: string,
+    newPassword: string,
+  ): Promise<{ ok: true; userId: string } | { ok: false; error: OneTimeError; message: string }> {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return {
+        ok: false,
+        error: "weak_password",
+        message: `The password must have at least ${MIN_PASSWORD_LENGTH} characters.`,
+      };
+    }
+    const row = this.findOneTimeToken(token, "reset_password");
+    if (!row || row.used_at) {
+      return { ok: false, error: "invalid", message: "The reset link is not valid." };
+    }
+    const nowIso = new Date().toISOString();
+    if (row.expires_at <= nowIso) {
+      return { ok: false, error: "expired", message: "The reset link has expired." };
+    }
+    const user = this.getUser(row.user_id);
+    if (!user) {
+      return { ok: false, error: "invalid", message: "The reset link is not valid." };
+    }
+    const passwordHash = await Bun.password.hash(newPassword, { algorithm: "argon2id" });
+    this.database.db
+      .query("UPDATE auth_users SET password_hash = ? WHERE id = ?")
+      .run(passwordHash, user.id);
+    this.database.db
+      .query(
+        "UPDATE auth_one_time_tokens SET used_at = ? WHERE user_id = ? AND kind = 'reset_password' AND used_at IS NULL",
+      )
+      .run(nowIso, user.id);
+    this.database.db
+      .query("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+      .run(nowIso, user.id);
+    this.database.db.query("DELETE FROM auth_access_tokens WHERE user_id = ?").run(user.id);
+    return { ok: true, userId: user.id };
+  }
+
+  private issueOneTimeToken(
+    userId: string,
+    kind: "verify_email" | "reset_password",
+    prefix: string,
+    ttlMs: number,
+  ): { token: string; expiresAt: string } {
+    const nowMs = Date.now();
+    const createdAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + ttlMs).toISOString();
+    const token = randomToken(prefix);
+    this.database.db
+      .query(
+        "UPDATE auth_one_time_tokens SET used_at = ? WHERE user_id = ? AND kind = ? AND used_at IS NULL",
+      )
+      .run(createdAt, userId, kind);
+    this.database.db
+      .query(
+        "INSERT INTO auth_one_time_tokens (id, user_id, kind, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run(crypto.randomUUID(), userId, kind, hashToken(token), createdAt, expiresAt);
+    return { token, expiresAt };
+  }
+
+  private findOneTimeToken(
+    token: string,
+    kind: "verify_email" | "reset_password",
+  ): OneTimeTokenRow | undefined {
+    return (
+      this.database.db
+        .query<OneTimeTokenRow, [string, string]>(
+          "SELECT * FROM auth_one_time_tokens WHERE token_hash = ? AND kind = ?",
+        )
+        .get(hashToken(token), kind) ?? undefined
+    );
   }
 
   private getSession(sessionId: string): AuthSessionRecord | undefined {

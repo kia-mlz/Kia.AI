@@ -7,9 +7,12 @@ export {
   type CreateUserError,
   DEFAULT_ACCESS_TTL_MS,
   DEFAULT_REFRESH_TTL_MS,
+  DEFAULT_RESET_TTL_MS,
+  DEFAULT_VERIFY_TTL_MS,
   type Identity,
   type IssuedSession,
   type IssueError,
+  type OneTimeError,
 } from "./auth.ts";
 export { type CheckpointRecord, CheckpointStore } from "./checkpoints.ts";
 export {

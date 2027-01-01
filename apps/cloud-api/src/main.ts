@@ -17,6 +17,7 @@
  * - KIA_CLOUD_BACKEND         `dev-echo` (default) or `native`
  * - KIA_CLOUD_RPM             requests per tenant per minute, default 60
  * - KIA_CLOUD_MONTHLY_TOKEN_QUOTA  monthly token quota per tenant, default none
+ * - KIA_CLOUD_PUBLIC_URL      base URL in account email links, default http://127.0.0.1:8790
  */
 import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -26,6 +27,7 @@ import { kiaHome } from "@kia/shared";
 import { AuthStore, KiaDatabase, UsageStore } from "@kia/storage";
 import { DevEchoProvider } from "./dev-echo.ts";
 import { createGateway } from "./gateway.ts";
+import { DevMailer } from "./mail.ts";
 
 function parseKeys(raw: string): Map<string, string> {
   const keys = new Map<string, string>();
@@ -81,11 +83,16 @@ const auth = new AuthStore(database);
 const rpm = positiveInt(process.env.KIA_CLOUD_RPM);
 const quota = positiveInt(process.env.KIA_CLOUD_MONTHLY_TOKEN_QUOTA);
 
+const publicUrl = process.env.KIA_CLOUD_PUBLIC_URL?.trim() || undefined;
+const mailer = new DevMailer();
+
 const gateway = createGateway({
   keys,
   provider,
   usage,
   auth,
+  mailer,
+  ...(publicUrl !== undefined ? { publicUrl } : {}),
   limits: {
     ...(rpm !== undefined ? { requestsPerMinute: rpm } : {}),
     ...(quota !== undefined ? { monthlyTokenQuota: quota } : {}),
@@ -107,6 +114,7 @@ console.log(
 console.log(`Tenants: ${new Set(keys.values()).size}  keys: ${keys.size}`);
 console.log(`Database: ${database.path} (schema ${database.schemaVersion})`);
 console.log("Accounts: /v1/auth/* enabled (users, API keys, rotating device sessions)");
+console.log("Mail: dev mailer (verification and reset links are printed here)");
 console.log(
   `Limits: ${rpm ?? 60} requests/minute per tenant; ${
     quota !== undefined ? `${quota} tokens/month per tenant` : "no monthly token quota"

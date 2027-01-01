@@ -272,6 +272,24 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_auth_access_tokens_session ON auth_access_tokens(session_id);
     `,
   },
+  {
+    version: 7,
+    name: "cloud_email_verification_and_password_reset",
+    sql: `
+      ALTER TABLE auth_users ADD COLUMN email_verified_at TEXT;
+
+      CREATE TABLE auth_one_time_tokens (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('verify_email', 'reset_password')),
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT
+      );
+      CREATE INDEX idx_auth_one_time_tokens_user ON auth_one_time_tokens(user_id, kind);
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.reduce(

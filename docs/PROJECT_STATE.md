@@ -27,13 +27,18 @@ Done in this change set:
   request validation, SSE chat stream, embeddings, usage events. Backend is a
   marked echo (`dev-echo`) or the local engine (`native`).
 - Storage schema v5: `usage_events` table and `UsageStore` (tokens per request
+  per tenant).
 - Accounts and sessions (schema v6): `AuthStore` with Argon2id passwords, hashed
   API keys, 15-minute access tokens, 30-day rotating refresh tokens, per-device
   sessions with list/revoke, and `apps/cloud-api/src/admin.ts` for operator
   tasks. Gateway endpoints: `/v1/auth/login`, `/v1/auth/refresh`,
   `/v1/auth/logout`, `/v1/auth/me`, `/v1/auth/sessions`, `DELETE
   /v1/auth/sessions/<id>`; 10 failed logins per email per 15 minutes return 429.
-  per tenant).
+- Email verification and password reset (schema v7): `auth_one_time_tokens`
+  with hashed single-use `kev_` / `krp_` tokens, `auth_users.email_verified_at`,
+  `/v1/auth/verify/request`, `/v1/auth/verify/confirm`,
+  `/v1/auth/password/forgot`, `/v1/auth/password/reset`; a reset ends every
+  device session; `DevMailer` prints links in development.
 
 Previous local-first work (kept): agent runtime, permissions, tools, coding
 workflow, SQLite storage, memory extraction, semantic search, skills/MCP/hooks/
@@ -41,11 +46,11 @@ plugins, media interfaces, local engine (`@kia/engine`), continuous learning
 (`@kia/learning`), optional manual MLX fine-tuning (`@kia/training`), KiaDot
 desktop UI (React + Vite) with a local Bun API server.
 
-## Verified checks (macOS arm64, Bun 1.5.0, commit after `c8d0abf`)
+## Verified checks (macOS arm64, Bun 1.5.0)
 
 - `bun run typecheck`: pass
-- `bun run lint`: pass (193 files)
-- `bun test`: **261 pass, 0 fail** (23 files)
+- `bun run lint`: pass (194 files)
+- `bun test`: **267 pass, 0 fail** (23 files)
 - `bun run build`: pass (packages plus Vite desktop bundle built)
 - Cloud path smoke with no server (`KIA_CLOUD_API_URL=http://127.0.0.1:9`):
   `kia doctor` prints `[fail] Cloud API: Could not reach the Kia.AI cloud API...`;
@@ -64,9 +69,9 @@ desktop UI (React + Vite) with a local Bun API server.
 ## Known bugs and gaps
 
 - The gateway is a development server: accounts and usage events live in
-  SQLite, there is no TLS, no email verification or password reset, and
-  platform keys from `KIA_CLOUD_KEYS` bypass user accounts.
-  user accounts/sessions/refresh tokens, SQLite usage events, no TLS.
+  SQLite and there is no TLS. Email links go through the in-memory `DevMailer`
+  (no real email provider yet). Platform keys from `KIA_CLOUD_KEYS` bypass user
+  accounts. Sign-in does not require a verified email yet.
 - No remote inference service yet: the dev gateway backend is an echo or the
   local engine, not a cloud GPU deployment.
 - No PostgreSQL/pgvector, object store, queue, or background workers.

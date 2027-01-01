@@ -34,6 +34,13 @@ The project uses [Semantic Versioning](https://semver.org/).
 - `apps/cloud-api`: `/v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`,
   `/v1/auth/me`, `/v1/auth/sessions`, `DELETE /v1/auth/sessions/<id>`, login
   failure rate limit, and the operator tool `apps/cloud-api/src/admin.ts`.
+- `@kia/storage` schema v7 + email verification and password reset:
+  `auth_one_time_tokens` (hashed `kev_` / `krp_` tokens, single use, expiry),
+  `auth_users.email_verified_at`, reset ends every device session.
+- `apps/cloud-api`: `/v1/auth/verify/request`, `/v1/auth/verify/confirm`,
+  `/v1/auth/password/forgot`, `/v1/auth/password/reset`, 3 link requests per
+  email per 15 minutes, `emailVerified` in `/v1/auth/me`, and `DevMailer`
+  (`src/mail.ts`) that prints links to the log in development.
 - `@kia/providers`: `CloudProvider` and contract `v1` (`/v1/health`,
   `/v1/models`, `/v1/chat/stream` SSE, `/v1/embeddings`) with normalized errors
   `unauthorized` and `quota_exceeded`, cancellation, and request IDs.

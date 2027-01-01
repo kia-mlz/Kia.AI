@@ -1,6 +1,6 @@
 # Test Report
 
-Updated: 2027-01-01 (V4 cloud-first change set; second pass adds the gateway)
+Updated: 2027-01-01 (V4 cloud-first change set; adds the gateway, accounts, and email verification/password reset)
 
 ## Automated checks (macOS arm64, Bun 1.5.0)
 
@@ -8,15 +8,17 @@ Updated: 2027-01-01 (V4 cloud-first change set; second pass adds the gateway)
 | ------------------- | ----------------------------------------------- |
 | `bun install`       | ok, 77 packages                                 |
 | `bun run typecheck` | pass                                            |
-| `bun run lint`      | pass, 193 files                                 |
-| `bun test`          | 261 pass, 0 fail, 1367 expect() calls, 23 files |
+| `bun run lint`      | pass, 194 files                                 |
+| `bun test`          | 267 pass, 0 fail, 1450 expect() calls, 23 files |
 | `bun run build`     | pass, packages plus Vite desktop bundle built   |
 
 Test counts changed from the previous record (250 pass, 19 files): the
 `OllamaProvider` tests (11) and `ModelManager` tests (17) were removed with
 those modules; `packages/providers/test/cloud.test.ts` adds 12 cloud adapter
 tests; `packages/storage/test/auth.test.ts` adds 6 AuthStore tests and
-`apps/cloud-api/test/auth.test.ts` adds 8 gateway account/session tests.
+`apps/cloud-api/test/auth.test.ts` adds 12 gateway account/session/email tests.
+The email verification and password reset change set adds 2 AuthStore tests
+and 4 gateway tests (267 pass, 1450 expect() calls, 23 files).
 
 ## Account and session tests
 
@@ -32,7 +34,14 @@ session list per user, revoke by id.
 session list with `current`, refresh rotation, logout, revoke one device while
 another keeps working, account API keys and revoke, platform key has no
 sessions, 10 failed logins -> 429, login without an account store -> 503, and
-a `CloudProvider` client with a session access token.
+a `CloudProvider` client with a session access token. Email tests cover:
+verification link sent once to the right address, confirm marks
+`emailVerified`, single use, invalid token 400, no second mail for a verified
+account; unknown emails get `{ ok: true }` and no mail; 3 link requests per
+email per 15 minutes then 429; reset weak password 400 without using the
+token, wrong token 400, reset changes the password, ends old sessions and
+refresh tokens, old password refused, new password signs in, token reuse 400;
+email routes without an account store 503. Not tested: real email delivery.
 
 ## Gateway tests (`apps/cloud-api/test/gateway.test.ts`)
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CloudProvider, FakeProvider } from "@kia/providers";
 import { AuthStore, KiaDatabase } from "@kia/storage";
 import { createGateway } from "../src/gateway.ts";
+import { DevMailer } from "../src/mail.ts";
 
 async function setup() {
   const database = KiaDatabase.open({ path: ":memory:" });
@@ -25,13 +26,16 @@ async function setup() {
       },
     ],
   });
+  const mailer = new DevMailer({ write: () => {} });
   const gateway = createGateway({
     keys: new Map([["platform-key", "tenant-platform"]]),
     provider,
     auth,
+    mailer,
+    publicUrl: "https://cloud.kia.test",
     version: "test",
   });
-  return { database, auth, user: user.user, gateway };
+  return { database, auth, user: user.user, gateway, mailer };
 }
 
 function json(path: string, body: unknown, token?: string, method = "POST"): Request {
@@ -288,5 +292,166 @@ describe("gateway accounts and sessions", () => {
     if (answer.ok) expect(answer.value.content).toBe("hello from the model");
     const me = await client.health();
     expect(me).toEqual({ ok: true, value: { ok: true, version: "test" } });
+  });
+
+  test("email verification sends one link, confirms once, and shows on /v1/auth/me", async () => {
+    const { gateway, mailer } = await setup();
+    const session = await login(gateway);
+    const before = await gateway.fetch(
+      new Request("http://gateway.test/v1/auth/me", {
+        headers: { authorization: `Bearer ${session.accessToken}` },
+      }),
+    );
+    expect(await before.json()).toMatchObject({ user: { emailVerified: false } });
+
+    const request = await gateway.fetch(
+      json("/v1/auth/verify/request", { email: "Ali@Example.com" }),
+    );
+    expect(request.status).toBe(200);
+    expect(await request.json()).toEqual({ ok: true });
+    expect(mailer.messages).toHaveLength(1);
+    const message = mailer.messages[0];
+    expect(message?.to).toBe("ali@example.com");
+    const link = /https:\/\/cloud\.kia\.test\/verify-email\?token=([A-Za-z0-9_-]+)/.exec(
+      message?.text ?? "",
+    );
+    expect(link).not.toBeNull();
+    const token = link?.[1] ?? "";
+    expect(token.startsWith("kev_")).toBe(true);
+
+    const confirm = await gateway.fetch(json("/v1/auth/verify/confirm", { token }));
+    expect(confirm.status).toBe(200);
+    expect(await confirm.json()).toMatchObject({
+      ok: true,
+      user: { email: "ali@example.com", emailVerified: true },
+    });
+    const after = await gateway.fetch(
+      new Request("http://gateway.test/v1/auth/me", {
+        headers: { authorization: `Bearer ${session.accessToken}` },
+      }),
+    );
+    expect(await after.json()).toMatchObject({ user: { emailVerified: true } });
+
+    const again = await gateway.fetch(json("/v1/auth/verify/confirm", { token }));
+    expect(again.status).toBe(400);
+    expect(await again.json()).toMatchObject({ error: { code: "invalid_token" } });
+    const bad = await gateway.fetch(json("/v1/auth/verify/confirm", { token: "kev_not-a-token" }));
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ error: { code: "invalid_token" } });
+
+    // A verified account gets no more verification mail.
+    const second = await gateway.fetch(
+      json("/v1/auth/verify/request", { email: "ali@example.com" }),
+    );
+    expect(second.status).toBe(200);
+    expect(mailer.messages).toHaveLength(1);
+  });
+
+  test("unknown emails get the same answer and mail requests are rate limited", async () => {
+    const { gateway, mailer } = await setup();
+    const verify = await gateway.fetch(
+      json("/v1/auth/verify/request", { email: "nobody@example.com" }),
+    );
+    expect(verify.status).toBe(200);
+    expect(await verify.json()).toEqual({ ok: true });
+    const forgot = await gateway.fetch(
+      json("/v1/auth/password/forgot", { email: "nobody@example.com" }),
+    );
+    expect(forgot.status).toBe(200);
+    expect(await forgot.json()).toEqual({ ok: true });
+    expect(mailer.messages).toHaveLength(0);
+
+    for (let i = 0; i < 3; i += 1) {
+      const attempt = await gateway.fetch(
+        json("/v1/auth/password/forgot", { email: "ali@example.com" }),
+      );
+      expect(attempt.status).toBe(200);
+    }
+    expect(mailer.messages).toHaveLength(3);
+    const blocked = await gateway.fetch(
+      json("/v1/auth/password/forgot", { email: "ali@example.com" }),
+    );
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ error: { code: "rate_limited" } });
+
+    const missing = await gateway.fetch(json("/v1/auth/verify/request", {}));
+    expect(missing.status).toBe(400);
+  });
+
+  test("password reset changes the password and ends every device session", async () => {
+    const { gateway, mailer } = await setup();
+    const session = await login(gateway);
+    const forgot = await gateway.fetch(
+      json("/v1/auth/password/forgot", { email: "ali@example.com" }),
+    );
+    expect(forgot.status).toBe(200);
+    expect(mailer.messages).toHaveLength(1);
+    expect(mailer.messages[0]?.subject).toContain("Reset");
+    const token =
+      /https:\/\/cloud\.kia\.test\/reset-password\?token=([A-Za-z0-9_-]+)/.exec(
+        mailer.messages[0]?.text ?? "",
+      )?.[1] ?? "";
+    expect(token.startsWith("krp_")).toBe(true);
+
+    const weak = await gateway.fetch(json("/v1/auth/password/reset", { token, password: "short" }));
+    expect(weak.status).toBe(400);
+    expect(await weak.json()).toMatchObject({ error: { code: "weak_password" } });
+    const bad = await gateway.fetch(
+      json("/v1/auth/password/reset", { token: "krp_wrong", password: "new long password" }),
+    );
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ error: { code: "invalid_token" } });
+
+    const reset = await gateway.fetch(
+      json("/v1/auth/password/reset", { token, password: "new long password" }),
+    );
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toEqual({ ok: true });
+
+    // Old sessions stop working.
+    const oldAccess = await gateway.fetch(
+      new Request("http://gateway.test/v1/models", {
+        headers: { authorization: `Bearer ${session.accessToken}` },
+      }),
+    );
+    expect(oldAccess.status).toBe(401);
+    const oldRefresh = await gateway.fetch(
+      json("/v1/auth/refresh", { refreshToken: session.refreshToken }),
+    );
+    expect(oldRefresh.status).toBe(401);
+
+    // The old password fails and the new one works.
+    const oldLogin = await gateway.fetch(
+      json("/v1/auth/login", { email: "ali@example.com", password: "correct horse" }),
+    );
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await gateway.fetch(
+      json("/v1/auth/login", { email: "ali@example.com", password: "new long password" }),
+    );
+    expect(newLogin.status).toBe(200);
+
+    const reused = await gateway.fetch(
+      json("/v1/auth/password/reset", { token, password: "another long password" }),
+    );
+    expect(reused.status).toBe(400);
+    expect(await reused.json()).toMatchObject({ error: { code: "invalid_token" } });
+    const missing = await gateway.fetch(json("/v1/auth/password/reset", { token }));
+    expect(missing.status).toBe(400);
+  });
+
+  test("account email routes are unavailable without an account store", async () => {
+    const gateway = createGateway({
+      keys: new Map([["key-a", "tenant-a"]]),
+      provider: new FakeProvider([{ text: "hi" }]),
+    });
+    for (const path of [
+      "/v1/auth/verify/request",
+      "/v1/auth/verify/confirm",
+      "/v1/auth/password/forgot",
+      "/v1/auth/password/reset",
+    ]) {
+      const response = await gateway.fetch(json(path, { email: "a@example.com", token: "t" }));
+      expect(response.status).toBe(503);
+    }
   });
 });

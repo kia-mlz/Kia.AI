@@ -7,6 +7,7 @@ import type {
   ToolSpec,
 } from "@kia/providers";
 import type { AuthStore, AuthUser, IssuedSession, UsageStore } from "@kia/storage";
+import type { Mailer } from "./mail.ts";
 
 /**
  * Kia.AI cloud API gateway, contract `v1`.
@@ -42,6 +43,10 @@ export interface GatewayOptions {
   usage?: UsageStore;
   /** Account store for `/v1/auth/*` and for account API keys. Optional in dev. */
   auth?: AuthStore;
+  /** Mail transport for verification and password reset links. */
+  mailer?: Mailer;
+  /** Public base URL used in email links. Defaults to `http://127.0.0.1:8790`. */
+  publicUrl?: string;
   limits?: GatewayLimits;
   /** Override the clock. Tests use this. */
   now?: () => number;
@@ -74,6 +79,9 @@ interface Caller {
 
 const LOGIN_FAILURE_LIMIT = 10;
 const LOGIN_FAILURE_WINDOW_MS = 15 * 60_000;
+const MAIL_REQUEST_LIMIT = 3;
+const MAIL_REQUEST_WINDOW_MS = 15 * 60_000;
+const DEFAULT_PUBLIC_URL = "http://127.0.0.1:8790";
 
 function errorResponse(status: number, code: string, message: string): Response {
   const body: ErrorBody = { error: { code, message } };
@@ -148,6 +156,7 @@ export function createGateway(options: GatewayOptions): Gateway {
   const maxEmbeddingBatch = limits.maxEmbeddingBatch ?? DEFAULT_EMBED_BATCH;
   const now = options.now ?? (() => Date.now());
   const version = options.version ?? GATEWAY_VERSION;
+  const publicUrl = (options.publicUrl ?? DEFAULT_PUBLIC_URL).replace(/\/+$/, "");
   const windowStart = new Map<string, { start: number; count: number }>();
 
   function checkRate(tenantId: string): boolean {
@@ -443,6 +452,22 @@ export function createGateway(options: GatewayOptions): Gateway {
   }
 
   const loginFailures = new Map<string, { start: number; count: number }>();
+  const mailRequests = new Map<string, { start: number; count: number }>();
+
+  function tooManyMailRequests(email: string): boolean {
+    const entry = mailRequests.get(email);
+    if (!entry || now() - entry.start >= MAIL_REQUEST_WINDOW_MS) return false;
+    return entry.count >= MAIL_REQUEST_LIMIT;
+  }
+
+  function noteMailRequest(email: string): void {
+    const entry = mailRequests.get(email);
+    if (!entry || now() - entry.start >= MAIL_REQUEST_WINDOW_MS) {
+      mailRequests.set(email, { start: now(), count: 1 });
+      return;
+    }
+    entry.count += 1;
+  }
 
   function tooManyFailures(email: string): boolean {
     const entry = loginFailures.get(email);
@@ -457,6 +482,155 @@ export function createGateway(options: GatewayOptions): Gateway {
       return;
     }
     entry.count += 1;
+  }
+
+  async function handleVerifyRequest(request: Request, requestId: string): Promise<Response> {
+    if (!options.auth) {
+      return withRequestId(
+        errorResponse(503, "provider_unavailable", "This gateway has no account store."),
+        requestId,
+      );
+    }
+    const body = await readJsonBody(request);
+    if (!body.ok) return withRequestId(body.response, requestId);
+    const email = typeof body.value.email === "string" ? body.value.email.trim().toLowerCase() : "";
+    if (email.length === 0) {
+      return withRequestId(
+        errorResponse(400, "invalid_request", "`email` is required."),
+        requestId,
+      );
+    }
+    if (tooManyMailRequests(email)) {
+      return withRequestId(
+        errorResponse(429, "rate_limited", "Too many email requests. Wait and try again."),
+        requestId,
+      );
+    }
+    noteMailRequest(email);
+    // The response is the same for known and unknown emails (no enumeration).
+    const user = options.auth.findUserByEmail(email);
+    if (user && !user.emailVerifiedAt) {
+      const issued = options.auth.createEmailVerification(user.id);
+      if (issued.ok && options.mailer) {
+        const link = `${publicUrl}/verify-email?token=${encodeURIComponent(issued.token)}`;
+        await options.mailer.send({
+          to: user.email,
+          subject: "Verify your Kia.AI email address",
+          text: `Open this link to verify your email address:\n${link}\n\nThe link expires in 24 hours. If you did not create a Kia.AI account, ignore this email.`,
+        });
+      }
+    }
+    return withRequestId(jsonResponse(200, { ok: true }), requestId);
+  }
+
+  async function handleVerifyConfirm(request: Request, requestId: string): Promise<Response> {
+    if (!options.auth) {
+      return withRequestId(
+        errorResponse(503, "provider_unavailable", "This gateway has no account store."),
+        requestId,
+      );
+    }
+    const body = await readJsonBody(request);
+    if (!body.ok) return withRequestId(body.response, requestId);
+    const token = typeof body.value.token === "string" ? body.value.token : "";
+    if (token.length === 0) {
+      return withRequestId(
+        errorResponse(400, "invalid_request", "`token` is required."),
+        requestId,
+      );
+    }
+    const result = options.auth.verifyEmail(token);
+    if (!result.ok) {
+      return withRequestId(
+        errorResponse(
+          400,
+          result.error === "expired" ? "expired_token" : "invalid_token",
+          result.message,
+        ),
+        requestId,
+      );
+    }
+    return withRequestId(
+      jsonResponse(200, {
+        ok: true,
+        user: {
+          id: result.user.id,
+          email: result.user.email,
+          tenantId: result.user.tenantId,
+          emailVerified: true,
+        },
+      }),
+      requestId,
+    );
+  }
+
+  async function handlePasswordForgot(request: Request, requestId: string): Promise<Response> {
+    if (!options.auth) {
+      return withRequestId(
+        errorResponse(503, "provider_unavailable", "This gateway has no account store."),
+        requestId,
+      );
+    }
+    const body = await readJsonBody(request);
+    if (!body.ok) return withRequestId(body.response, requestId);
+    const email = typeof body.value.email === "string" ? body.value.email.trim().toLowerCase() : "";
+    if (email.length === 0) {
+      return withRequestId(
+        errorResponse(400, "invalid_request", "`email` is required."),
+        requestId,
+      );
+    }
+    if (tooManyMailRequests(email)) {
+      return withRequestId(
+        errorResponse(429, "rate_limited", "Too many email requests. Wait and try again."),
+        requestId,
+      );
+    }
+    noteMailRequest(email);
+    // The response is the same for known and unknown emails (no enumeration).
+    const user = options.auth.findUserByEmail(email);
+    if (user) {
+      const issued = options.auth.createPasswordReset(user.email);
+      if (issued.ok && options.mailer) {
+        const link = `${publicUrl}/reset-password?token=${encodeURIComponent(issued.token)}`;
+        await options.mailer.send({
+          to: user.email,
+          subject: "Reset your Kia.AI password",
+          text: `Open this link to set a new password:\n${link}\n\nThe link expires in 30 minutes. All signed-in devices are signed out after the change. If you did not ask for a reset, ignore this email.`,
+        });
+      }
+    }
+    return withRequestId(jsonResponse(200, { ok: true }), requestId);
+  }
+
+  async function handlePasswordReset(request: Request, requestId: string): Promise<Response> {
+    if (!options.auth) {
+      return withRequestId(
+        errorResponse(503, "provider_unavailable", "This gateway has no account store."),
+        requestId,
+      );
+    }
+    const body = await readJsonBody(request);
+    if (!body.ok) return withRequestId(body.response, requestId);
+    const token = typeof body.value.token === "string" ? body.value.token : "";
+    const password = typeof body.value.password === "string" ? body.value.password : "";
+    if (token.length === 0 || password.length === 0) {
+      return withRequestId(
+        errorResponse(400, "invalid_request", "`token` and `password` are required."),
+        requestId,
+      );
+    }
+    const result = await options.auth.resetPassword(token, password);
+    if (!result.ok) {
+      const code =
+        result.error === "weak_password"
+          ? "weak_password"
+          : result.error === "expired"
+            ? "expired_token"
+            : "invalid_token";
+      return withRequestId(errorResponse(400, code, result.message), requestId);
+    }
+    return withRequestId(jsonResponse(200, { ok: true }), requestId);
   }
 
   function callerOf(request: Request): Caller | undefined {
@@ -558,7 +732,14 @@ export function createGateway(options: GatewayOptions): Gateway {
     return withRequestId(
       jsonResponse(200, {
         tenantId: caller.tenantId,
-        user: user ? { id: user.id, email: user.email, tenantId: user.tenantId } : null,
+        user: user
+          ? {
+              id: user.id,
+              email: user.email,
+              tenantId: user.tenantId,
+              emailVerified: user.emailVerifiedAt !== null,
+            }
+          : null,
         sessionId: caller.sessionId ?? null,
         keyId: caller.keyId ?? null,
       }),
@@ -633,6 +814,18 @@ export function createGateway(options: GatewayOptions): Gateway {
       }
       if (request.method === "POST" && path === "/v1/auth/logout") {
         return handleLogout(request, requestId);
+      }
+      if (request.method === "POST" && path === "/v1/auth/verify/request") {
+        return handleVerifyRequest(request, requestId);
+      }
+      if (request.method === "POST" && path === "/v1/auth/verify/confirm") {
+        return handleVerifyConfirm(request, requestId);
+      }
+      if (request.method === "POST" && path === "/v1/auth/password/forgot") {
+        return handlePasswordForgot(request, requestId);
+      }
+      if (request.method === "POST" && path === "/v1/auth/password/reset") {
+        return handlePasswordReset(request, requestId);
       }
 
       const sessionPath = path.startsWith("/v1/auth/sessions/")
@@ -746,7 +939,12 @@ function sessionBody(user: AuthUser, issued: IssuedSession): Record<string, unkn
       lastUsedAt: issued.session.lastUsedAt,
       revokedAt: issued.session.revokedAt,
     },
-    user: { id: user.id, email: user.email, tenantId: user.tenantId },
+    user: {
+      id: user.id,
+      email: user.email,
+      tenantId: user.tenantId,
+      emailVerified: user.emailVerifiedAt !== null,
+    },
   };
 }
 

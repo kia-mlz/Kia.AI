@@ -178,4 +178,95 @@ describe("AuthStore", () => {
     expect(auth.authenticateAccessToken(a.accessToken)).toBeUndefined();
     expect(auth.authenticateAccessToken(b.accessToken)).toBeTruthy();
   });
+
+  test("email verification stores a hashed token, works once, and can expire", async () => {
+    const { database, auth } = setup();
+    const created = await auth.createUser({
+      tenantId: "t1",
+      email: "v@example.com",
+      password: "good password",
+    });
+    if (!created.ok) return;
+    expect(created.user.emailVerifiedAt).toBeNull();
+
+    const first = auth.createEmailVerification(created.user.id);
+    const newer = auth.createEmailVerification(created.user.id);
+    expect(first.ok && newer.ok).toBe(true);
+    if (!first.ok || !newer.ok) return;
+    expect(first.token.startsWith("kev_")).toBe(true);
+    expect(first.token).not.toBe(newer.token);
+
+    const stored = database.db
+      .query<{ token_hash: string }, []>("SELECT token_hash FROM auth_one_time_tokens")
+      .all();
+    expect(JSON.stringify(stored)).not.toContain(newer.token);
+
+    // A newer link makes the older pending one unusable.
+    const old = auth.verifyEmail(first.token);
+    expect(old.ok).toBe(false);
+    if (!old.ok) expect(old.error).toBe("invalid");
+
+    const verified = auth.verifyEmail(newer.token);
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.user.emailVerifiedAt).toBeTruthy();
+    expect(auth.getUser(created.user.id)?.emailVerifiedAt).toBeTruthy();
+
+    const reused = auth.verifyEmail(newer.token);
+    expect(reused.ok).toBe(false);
+    if (!reused.ok) expect(reused.error).toBe("invalid");
+    expect(auth.verifyEmail("kev_wrong").ok).toBe(false);
+
+    const expired = auth.createEmailVerification(created.user.id, { ttlMs: -1_000 });
+    if (!expired.ok) return;
+    const late = auth.verifyEmail(expired.token);
+    expect(late.ok).toBe(false);
+    if (!late.ok) expect(late.error).toBe("expired");
+    expect(auth.createEmailVerification("missing").ok).toBe(false);
+  });
+
+  test("password reset sets a new password, revokes sessions, and is single use", async () => {
+    const { auth } = setup();
+    const created = await auth.createUser({
+      tenantId: "t1",
+      email: "r@example.com",
+      password: "old password",
+    });
+    if (!created.ok) return;
+    const session = auth.createSession(created.user.id, "laptop");
+    if (!session.ok) return;
+
+    expect(auth.createPasswordReset("nobody@example.com").ok).toBe(false);
+    const reset = auth.createPasswordReset("R@Example.com");
+    expect(reset.ok).toBe(true);
+    if (!reset.ok) return;
+    expect(reset.token.startsWith("krp_")).toBe(true);
+
+    // A short password does not consume the token.
+    const weak = await auth.resetPassword(reset.token, "short");
+    expect(weak.ok).toBe(false);
+    if (!weak.ok) expect(weak.error).toBe("weak_password");
+    const wrong = await auth.resetPassword("krp_wrong", "new long password");
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) expect(wrong.error).toBe("invalid");
+
+    const done = await auth.resetPassword(reset.token, "new long password");
+    expect(done.ok).toBe(true);
+    expect(await auth.verifyPassword(created.user.id, "new long password")).toBe(true);
+    expect(await auth.verifyPassword(created.user.id, "old password")).toBe(false);
+
+    // Every device session ends after a password reset.
+    expect(auth.authenticateAccessToken(session.accessToken)).toBeUndefined();
+    expect(auth.refreshSession(session.refreshToken).ok).toBe(false);
+
+    const reused = await auth.resetPassword(reset.token, "another long password");
+    expect(reused.ok).toBe(false);
+    if (!reused.ok) expect(reused.error).toBe("invalid");
+
+    const expired = auth.createPasswordReset("r@example.com", { ttlMs: -1_000 });
+    if (!expired.ok) return;
+    const late = await auth.resetPassword(expired.token, "another long password");
+    expect(late.ok).toBe(false);
+    if (!late.ok) expect(late.error).toBe("expired");
+  });
 });
